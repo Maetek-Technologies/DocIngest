@@ -1,8 +1,8 @@
 """ARQ worker: chunking + embedding.
 
 Consumes 'chunk_and_embed' jobs from Redis. Downloads Markdown from MinIO,
-runs the two-pass chunker, embeds chunks via FastEmbed, and upserts vectors
-to Qdrant.
+runs the two-pass chunker, embeds chunks via FastEmbed (dense, plus BM25 sparse
+when hybrid search is enabled), and upserts vectors to Qdrant.
 """
 
 import asyncio
@@ -21,6 +21,8 @@ from docingest.config import settings  # noqa: E402
 from docingest.db.blob import download_blob, get_blob_client  # noqa: E402
 from docingest.db.mongodb import get_db, get_document, update_document_status  # noqa: E402
 from docingest.db.qdrant import (  # noqa: E402
+    SPARSE_VECTOR_NAME,
+    collection_supports_sparse,
     delete_doc_chunks,
     ensure_collection,
     get_qdrant,
@@ -31,6 +33,7 @@ from docingest.models.document import DocumentStatus  # noqa: E402
 from docingest.services.app_logger import log_event  # noqa: E402
 from docingest.services.chunking import chunk_document  # noqa: E402
 from docingest.services.embedding import embed_texts  # noqa: E402
+from docingest.services.sparse_embedding import embed_sparse_texts  # noqa: E402
 
 log = structlog.get_logger()
 
@@ -133,7 +136,14 @@ async def chunk_and_embed(ctx: dict, doc_id: str, tenant_id: str, trace_id: str 
             t0 = time.monotonic()
             texts = [c["chunk_text"] for c in chunks]
             loop = asyncio.get_running_loop()
-            vectors = await loop.run_in_executor(None, embed_texts, texts)
+            sparse_vectors = None
+            if settings.hybrid_search_enabled:
+                vectors, sparse_vectors = await asyncio.gather(
+                    loop.run_in_executor(None, embed_texts, texts),
+                    loop.run_in_executor(None, embed_sparse_texts, texts),
+                )
+            else:
+                vectors = await loop.run_in_executor(None, embed_texts, texts)
             embed_ms = round((time.monotonic() - t0) * 1000, 1)
         except Exception as e:
             log.error(
@@ -158,16 +168,29 @@ async def chunk_and_embed(ctx: dict, doc_id: str, tenant_id: str, trace_id: str 
             t0 = time.monotonic()
             await ensure_collection(qdrant, tenant_id)
 
+            # Legacy collections (created before hybrid search) have no sparse vector
+            # config; index dense-only until the tenant is re-indexed.
+            if sparse_vectors is not None and not await collection_supports_sparse(
+                qdrant, tenant_id
+            ):
+                log.warning("collection lacks sparse vectors; indexing dense only")
+                sparse_vectors = None
+
             # Remove stale chunks from prior versions before upserting
             if doc.get("version", 1) > 1:
                 await delete_doc_chunks(qdrant, tenant_id, doc_id)
 
             now = datetime.now(UTC).isoformat()
 
+            def _point_vector(i: int):
+                if sparse_vectors is None:
+                    return vectors[i]
+                return {"": vectors[i], SPARSE_VECTOR_NAME: sparse_vectors[i]}
+
             points = [
                 PointStruct(
                     id=str(uuid.uuid4()),
-                    vector=vector,
+                    vector=_point_vector(i),
                     payload={
                         "doc_id": doc_id,
                         "doc_version": doc.get("version", 1),
@@ -181,7 +204,7 @@ async def chunk_and_embed(ctx: dict, doc_id: str, tenant_id: str, trace_id: str 
                         "created_at": now,
                     },
                 )
-                for chunk, vector in zip(chunks, vectors, strict=True)
+                for i, chunk in enumerate(chunks)
             ]
 
             await upsert_chunks(qdrant, tenant_id, points)
@@ -235,6 +258,7 @@ async def chunk_and_embed(ctx: dict, doc_id: str, tenant_id: str, trace_id: str 
                     "chunk_ms": chunk_ms,
                     "embed_ms": embed_ms,
                     "upsert_ms": upsert_ms,
+                    "sparse": sparse_vectors is not None,
                 },
             )
         )
@@ -246,6 +270,7 @@ async def chunk_and_embed(ctx: dict, doc_id: str, tenant_id: str, trace_id: str 
             chunk_ms=chunk_ms,
             embed_ms=embed_ms,
             upsert_ms=upsert_ms,
+            sparse=sparse_vectors is not None,
         )
 
     except Exception as e:

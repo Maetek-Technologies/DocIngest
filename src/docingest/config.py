@@ -17,6 +17,13 @@ class Settings(BaseSettings):
     # Reranking (local cross-encoder, ONNX via FastEmbed)
     reranker_model: str = "Xenova/ms-marco-MiniLM-L-6-v2"
 
+    # Hybrid search (sparse BM25 + dense vector). When enabled, new collections get a
+    # "bm25" sparse vector and chunks are indexed with both representations.
+    hybrid_search_enabled: bool = False
+    sparse_model: str = "Qdrant/bm25"
+    hybrid_alpha: float = 0.7  # 0 = all BM25, 1 = all vector
+    hybrid_rrf_k: int = 60
+
     # MongoDB
     mongodb_uri: str = "mongodb://mongodb:27017"
     mongodb_database: str = "docingest"
