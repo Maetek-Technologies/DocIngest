@@ -45,9 +45,16 @@ def build_server(client: DocIngestClient | None = None) -> Any:
         return await asyncio.to_thread(_do)
 
     @mcp.tool()
-    async def search(query: str, limit: int = 10) -> dict:
-        """Semantic search over ingested documents (vector retrieval + reranking)."""
-        return await asyncio.to_thread(lambda: client.search(query, limit=limit))
+    async def search(query: str, limit: int = 10, search_mode: str | None = None) -> dict:
+        """Search ingested documents (retrieval + reranking).
+
+        search_mode: "vector" (semantic, the default), "bm25" (exact keywords such as
+        product codes or names) or "hybrid" (both). bm25/hybrid require the server to
+        have hybrid search enabled.
+        """
+        return await asyncio.to_thread(
+            lambda: client.search(query, limit=limit, search_mode=search_mode)
+        )
 
     @mcp.tool()
     async def get_document_status(document_id: str) -> dict:

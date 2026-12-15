@@ -100,10 +100,22 @@ class DocIngestClient:
             time.sleep(interval)
 
     # --- search ----------------------------------------------------------
-    def search(self, query: str, *, limit: int = 10, rerank: bool = True) -> dict:
-        return self._request(
-            "POST", "/v1/search", json={"query": query, "limit": limit, "rerank": rerank}
-        )
+    def search(
+        self,
+        query: str,
+        *,
+        limit: int = 10,
+        rerank: bool = True,
+        search_mode: str | None = None,
+        hybrid_alpha: float | None = None,
+    ) -> dict:
+        """Search. ``search_mode`` is "vector" (server default), "bm25" or "hybrid"."""
+        body: dict = {"query": query, "limit": limit, "rerank": rerank}
+        if search_mode is not None:
+            body["search_mode"] = search_mode
+        if hybrid_alpha is not None:
+            body["hybrid_alpha"] = hybrid_alpha
+        return self._request("POST", "/v1/search", json=body)
 
     def graph_search(self, query: str, *, limit: int = 5) -> dict:
         return self._request("POST", "/v1/graph/search", json={"query": query, "limit": limit})

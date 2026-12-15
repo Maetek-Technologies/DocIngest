@@ -20,7 +20,7 @@ docingest-mcp   # runs the server over stdio
 | Tool | Description |
 |------|-------------|
 | `ingest_document(source, wait)` | Ingest an http(s) URL or local file path |
-| `search(query, limit)` | Semantic search (vector + reranking) |
+| `search(query, limit, search_mode)` | Search (vector, `bm25` or `hybrid` + reranking) |
 | `get_document_status(document_id)` | Processing status & metadata |
 | `list_documents(status, limit)` | List ingested documents |
 | `graph_search(query, limit)` | Search knowledge-graph summaries (needs `GRAPH_RAG_ENABLED`) |
@@ -62,6 +62,7 @@ export DOCINGEST_API_KEY=<your-key>
 
 docingest ingest ./report.pdf --wait      # file, directory, or URL
 docingest search "quarterly revenue" --limit 5
+docingest search "AX-4471" --mode hybrid  # needs HYBRID_SEARCH_ENABLED
 docingest list --status complete
 docingest status <doc-id>
 docingest health

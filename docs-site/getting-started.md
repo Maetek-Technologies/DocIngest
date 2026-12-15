@@ -55,6 +55,13 @@ curl -X POST http://localhost:8000/v1/search \
 
 Results are vector-retrieved and reranked with a local cross-encoder.
 
+With `HYBRID_SEARCH_ENABLED=true`, add `"search_mode": "hybrid"` to combine keyword (BM25)
+and vector retrieval, which helps with exact terms like product codes and names, or
+`"search_mode": "bm25"` for keyword-only search. `hybrid_alpha` (0 = all BM25, 1 = all
+vector) tunes the blend. Collections created before the flag was enabled must be
+re-indexed first with `python scripts/reindex_hybrid.py --all` (stop the chunker workers
+while it runs).
+
 ## 5. Or use the web UI
 
 Open `http://localhost:3000`, enter your API key on the config screen, and upload / search from the browser.

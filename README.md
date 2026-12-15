@@ -45,6 +45,7 @@ See [**Benchmarks & Comparison**](docs/benchmarks.md) for the full capability/pr
 - **Two-pass chunking** -- structural split on Markdown headings, then semantic sub-splitting via embeddings
 - **Local embeddings** -- FastEmbed with BAAI/bge-small-en-v1.5 (384-dim, no API keys needed)
 - **Vector search** -- Qdrant-powered similarity search with local cross-encoder reranking (`ms-marco-MiniLM`)
+- **Hybrid search** (opt-in) -- BM25 keyword + vector retrieval fused with Reciprocal Rank Fusion (`search_mode`: `vector` | `bm25` | `hybrid`)
 - **Graph RAG** (optional) -- spaCy entity & relationship extraction plus Leiden community detection with extractive summaries, exposed via `/v1/graph/*`
 - **Multi-tenancy** -- per-tenant API keys, Qdrant collections, and blob storage paths
 - **Async pipeline** -- Upload → Convert → Chunk → Embed → Store → (optional) Build Graph via ARQ job queue
@@ -120,7 +121,7 @@ DocIngest uses two auth mechanisms: **API keys** (`X-API-Key` header) for docume
 | `GET` | `/v1/documents/{id}` | Get document status |
 | `DELETE` | `/v1/documents/{id}` | Delete document and chunks |
 | `POST` | `/v1/documents/{id}/reprocess` | Re-convert and re-chunk |
-| `POST` | `/v1/search` | Semantic vector search + reranking |
+| `POST` | `/v1/search` | Vector, BM25 or hybrid search (`search_mode`) + reranking |
 | `GET` | `/v1/health` | Health check (no auth) |
 
 **Graph RAG** (API key; requires `GRAPH_RAG_ENABLED=true`, else `403`)
@@ -160,6 +161,10 @@ Environment variables (see `.env.example` for defaults):
 | `EMBEDDING_DIMENSIONS` | `384` | Embedding vector size |
 | `EMBEDDING_BATCH_SIZE` | `100` | Embedding batch size |
 | `DEFAULT_RATE_LIMIT` | `100` | Requests/min per API key |
+| `HYBRID_SEARCH_ENABLED` | `false` | Index BM25 sparse vectors and allow `bm25` / `hybrid` search modes |
+| `SPARSE_MODEL` | `Qdrant/bm25` | Sparse (BM25) model |
+| `HYBRID_ALPHA` | `0.7` | Default hybrid weighting (0 = all BM25, 1 = all vector) |
+| `HYBRID_RRF_K` | `60` | Reciprocal Rank Fusion constant |
 | `GRAPH_RAG_ENABLED` | `false` | Master switch for entity extraction, relationships & communities |
 | `SPACY_MODEL` | `en_core_web_lg` | spaCy model for entity extraction (graph worker) |
 

@@ -59,7 +59,13 @@ def cmd_ingest(args: argparse.Namespace, client: DocIngestClient) -> int:
 
 
 def cmd_search(args: argparse.Namespace, client: DocIngestClient) -> int:
-    res = client.search(args.query, limit=args.limit, rerank=not args.no_rerank)
+    res = client.search(
+        args.query,
+        limit=args.limit,
+        rerank=not args.no_rerank,
+        search_mode=args.mode,
+        hybrid_alpha=args.alpha,
+    )
     for i, r in enumerate(res.get("results", []), 1):
         chain = " > ".join(r.get("heading_chain", [])) or r.get("source_ref", "")
         snippet = " ".join(r.get("chunk_text", "").split())[:160]
@@ -123,6 +129,14 @@ def build_parser() -> argparse.ArgumentParser:
     ps.add_argument("query")
     ps.add_argument("--limit", type=int, default=10)
     ps.add_argument("--no-rerank", action="store_true", help="Disable cross-encoder reranking")
+    ps.add_argument(
+        "--mode",
+        choices=["vector", "bm25", "hybrid"],
+        help="Retrieval mode (server default: vector); bm25/hybrid need hybrid search enabled",
+    )
+    ps.add_argument(
+        "--alpha", type=float, help="Hybrid weighting: 0 = all BM25, 1 = all vector"
+    )
     ps.set_defaults(func=cmd_search)
 
     pt = sub.add_parser("status", help="Show a document's status")
