@@ -171,6 +171,7 @@ ruff check --fix src/  # Auto-fix lint issues
 - **Thread-pool offloading**: Sync/blocking calls (Docling conversion, MinIO I/O, FastEmbed embedding) are wrapped in `loop.run_in_executor(None, ...)` to avoid blocking the async event loop. Apply this pattern to any new sync library calls in async code paths.
 - **Qdrant collection caching**: Known collection names are cached in a module-level `_known_collections` set to skip redundant `get_collections` RPCs. Update this set when creating or deleting collections.
 - **Batched Qdrant upserts**: Large point lists are upserted in batches of 100. Use the `batch_size` parameter of `upsert_chunks()`.
+- **Hybrid (sparse) vectors**: The dense vector is unnamed (`""`); the BM25 sparse vector is named `bm25` (`SPARSE_VECTOR_NAME`) with server-side IDF. Create collections only via `ensure_collection` / `create_collection_by_name` so the config stays canonical. Collections created before `HYBRID_SEARCH_ENABLED=true` are dense-only (the chunker falls back to dense-only for them) until rebuilt with `scripts/reindex_hybrid.py` (stop chunker workers first).
 - **Rate limiter Lua caching**: The token-bucket Lua script is registered once via `register_script()` at init and called via `EVALSHA`. Do not use raw `eval()` for rate limiting.
 - **Concurrent I/O**: Use `asyncio.gather` for independent async operations (e.g., health checks, batch URL ingestion). Prefer concurrent execution over sequential loops.
 - **Lazy-loaded ML singletons**: Heavy models (FastEmbed, spaCy `en_core_web_lg`) follow a `_model` + `threading.Lock` lazy-init pattern at module level (see `services/embedding.py` and `services/entity_extraction.py`). Mirror this pattern for any new model that takes >100ms to load — never load at import time.
@@ -222,6 +223,8 @@ See `.env.example` for the full list. Key variables:
 - `EMBEDDING_DIMENSIONS`, `EMBEDDING_BATCH_SIZE` — Embedding config
 - `JWT_SECRET_KEY`, `JWT_ACCESS_TOKEN_EXPIRE_MINUTES` — JWT auth config
 - `DEFAULT_RATE_LIMIT` — Requests/min per API key
+- `HYBRID_SEARCH_ENABLED` — Index BM25 sparse vectors alongside dense ones (default `false`)
+- `SPARSE_MODEL`, `HYBRID_ALPHA`, `HYBRID_RRF_K` — Sparse model (default `Qdrant/bm25`) and dense/sparse fusion tuning
 - `GRAPH_RAG_ENABLED` — Master switch for entity extraction, relationships, and community detection (default `false`)
 - `SPACY_MODEL` — spaCy model name (default `en_core_web_lg`)
 - `ENTITY_CONFIDENCE_THRESHOLD`, `MAX_ENTITIES_PER_CHUNK` — Entity extraction tuning
