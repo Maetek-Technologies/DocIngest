@@ -6,6 +6,8 @@ from docingest import cli
 
 
 class FakeClient:
+    search_kwargs: dict = {}
+
     def __init__(self, **kwargs):
         pass
 
@@ -15,7 +17,8 @@ class FakeClient:
     def __exit__(self, *exc):
         return False
 
-    def search(self, query, limit=10, rerank=True):
+    def search(self, query, limit=10, rerank=True, search_mode=None, hybrid_alpha=None):
+        FakeClient.search_kwargs = {"search_mode": search_mode, "hybrid_alpha": hybrid_alpha}
         return {
             "results": [{"score": 0.5, "heading_chain": ["A"], "chunk_text": "hello world"}],
             "search_time_ms": 3,
@@ -40,6 +43,14 @@ def test_search_command(monkeypatch, capsys):
     assert rc == 0
     assert "hello world" in out
     assert "results in 3ms" in out
+    assert FakeClient.search_kwargs == {"search_mode": None, "hybrid_alpha": None}
+
+
+def test_search_command_hybrid_options(monkeypatch, capsys):
+    monkeypatch.setattr(cli, "DocIngestClient", FakeClient)
+    rc = cli.main(["search", "hello", "--mode", "hybrid", "--alpha", "0.3"])
+    assert rc == 0
+    assert FakeClient.search_kwargs == {"search_mode": "hybrid", "hybrid_alpha": 0.3}
 
 
 def test_status_command(monkeypatch, capsys):

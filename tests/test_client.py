@@ -36,6 +36,25 @@ def test_search_posts_expected_body_and_header():
     assert res["results"][0]["score"] == 0.9
 
 
+
+def test_search_sends_hybrid_options_only_when_set():
+    seen = {}
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        seen["body"] = json.loads(req.content)
+        return httpx.Response(200, json={"results": []})
+
+    with make_client(handler) as c:
+        c.search("hello", search_mode="hybrid", hybrid_alpha=0.25)
+
+    assert seen["body"] == {
+        "query": "hello",
+        "limit": 10,
+        "rerank": True,
+        "search_mode": "hybrid",
+        "hybrid_alpha": 0.25,
+    }
+
 def test_ingest_url_sends_body_and_force_param():
     seen = {}
 
