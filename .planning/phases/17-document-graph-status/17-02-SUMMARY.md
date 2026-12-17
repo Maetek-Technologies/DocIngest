@@ -16,4 +16,6 @@ completed: 2026-12-17
 
 **Deviation:** two small shared components, `DetailField.tsx` and `ErrorDetails.tsx`, were added so the two cards don't duplicate markup.
 
+**Added after user testing:** a "Rebuild graph" action on each row of the document list. The list and detail page share `hooks/useRebuildGraph.ts` and `canRebuildGraph`. Checked in a browser with a mocked API: flag on and off, every graph state, polling to built, and a 409.
+
 **Follow-up:** other pages (dashboard, logs, users, API keys) still read UTC timestamps as local time. `frontend/src/utils/dates.ts` has the fix.

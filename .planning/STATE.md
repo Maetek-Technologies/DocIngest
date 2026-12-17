@@ -27,7 +27,7 @@ See: .planning/PROJECT.md (updated 2026-04-17)
 Phase: 17
 Plan: 2 of 2 built
 Status: In review (branch `feat/document-graph-status`). Phase 16 complete.
-Last activity: 2026-12-17 — phase 17 built; hybrid search web UI merged (work outside numbered phases is listed in ROADMAP.md)
+Last activity: 2026-12-17 — phase 17 built, tested locally by the user, and list-row graph rebuild added; hybrid search web UI merged (work outside numbered phases is listed in ROADMAP.md)
 
 Progress: [##--------] 1/5 phases complete
 

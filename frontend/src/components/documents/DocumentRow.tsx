@@ -1,9 +1,11 @@
 import { Box, IconButton, Td, Text, Tooltip, Tr } from "@chakra-ui/react";
-import { FiEye, FiRefreshCw, FiTrash2 } from "react-icons/fi";
+import { FiEye, FiRefreshCw, FiShare2, FiTrash2 } from "react-icons/fi";
 import { Link } from "react-router-dom";
 import type { DocumentResponse } from "../../api/types";
+import { useRebuildGraph } from "../../hooks/useRebuildGraph";
 import { formatDateTime, formatRelative } from "../../utils/dates";
 import { formatBytes } from "../../utils/format";
+import { canRebuildGraph } from "../../utils/graph";
 import GraphBadge from "./GraphBadge";
 import StatusBadge from "./StatusBadge";
 
@@ -33,6 +35,7 @@ export default function DocumentRow({
   isReprocessing,
   showGraph,
 }: DocumentRowProps) {
+  const rebuild = useRebuildGraph(doc.id);
   const canViewMarkdown =
     doc.status === "converted" || doc.status === "chunking" || doc.status === "complete";
 
@@ -92,6 +95,19 @@ export default function DocumentRow({
             isDisabled={doc.status === "pending" || doc.status === "converting" || doc.status === "chunking"}
           />
         </Tooltip>
+        {showGraph && (
+          <Tooltip label="Rebuild graph">
+            <IconButton
+              aria-label="Rebuild graph"
+              icon={<FiShare2 />}
+              size="xs"
+              variant="ghost"
+              onClick={() => rebuild.mutate()}
+              isLoading={rebuild.isPending}
+              isDisabled={!canRebuildGraph(doc)}
+            />
+          </Tooltip>
+        )}
         <Tooltip label="Delete">
           <IconButton
             aria-label="Delete"

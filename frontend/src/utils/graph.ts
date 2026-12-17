@@ -15,6 +15,10 @@ export function isGraphBuilding(doc: DocumentResponse): boolean {
   return doc.graph_status === "building" && updatedWithin(doc, GRAPH_BUILD_STALE_MS);
 }
 
+export function canRebuildGraph(doc: DocumentResponse): boolean {
+  return doc.status === "complete" && !isGraphBuilding(doc);
+}
+
 /** Processing just finished, so a first build is probably about to start. */
 export function isGraphQueued(doc: DocumentResponse): boolean {
   return (

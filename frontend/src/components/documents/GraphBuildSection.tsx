@@ -6,14 +6,11 @@ import {
   CardHeader,
   Heading,
   SimpleGrid,
-  useToast,
 } from "@chakra-ui/react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { isAxiosError } from "axios";
-import { rebuildGraph } from "../../api/documents";
 import type { DocumentResponse } from "../../api/types";
+import { useRebuildGraph } from "../../hooks/useRebuildGraph";
 import { formatDateTime, formatRelative } from "../../utils/dates";
-import { isGraphBuilding } from "../../utils/graph";
+import { canRebuildGraph } from "../../utils/graph";
 import DetailField from "./DetailField";
 import ErrorDetails from "./ErrorDetails";
 import GraphBadge from "./GraphBadge";
@@ -23,29 +20,7 @@ interface GraphBuildSectionProps {
 }
 
 export default function GraphBuildSection({ doc }: GraphBuildSectionProps) {
-  const toast = useToast();
-  const qc = useQueryClient();
-
-  const rebuild = useMutation({
-    mutationFn: () => rebuildGraph(doc.id),
-    onSuccess: () => {
-      toast({ title: "Graph rebuild started", status: "info", duration: 2000 });
-    },
-    onError: (error) => {
-      const detail = isAxiosError(error) ? error.response?.data?.detail : null;
-      toast({
-        title: "Graph rebuild failed",
-        description: typeof detail === "string" ? detail : undefined,
-        status: "error",
-        duration: 4000,
-      });
-    },
-    // Also after an error: the document may have changed since it was loaded.
-    onSettled: () => {
-      qc.invalidateQueries({ queryKey: ["documents"] });
-      return qc.invalidateQueries({ queryKey: ["document", doc.id] });
-    },
-  });
+  const rebuild = useRebuildGraph(doc.id);
 
   return (
     <Card size="sm">
@@ -77,7 +52,7 @@ export default function GraphBuildSection({ doc }: GraphBuildSectionProps) {
           colorScheme="blue"
           onClick={() => rebuild.mutate()}
           isLoading={rebuild.isPending}
-          isDisabled={isGraphBuilding(doc) || doc.status !== "complete"}
+          isDisabled={!canRebuildGraph(doc)}
         >
           Rebuild graph
         </Button>

@@ -31,7 +31,7 @@
 - Consolidating/replacing the existing `MarkdownPreviewModal` — the modal stays; detail page is purely additive. Modal-vs-page cleanup is a future tech-debt task.
 - Exposing any tenant/admin flag to toggle `graph_rag_enabled` at runtime — requires server restart today, explicitly deferred in REQUIREMENTS.md.
 - Sort by graph columns in the list — Claude's discretion (can be added if trivial with existing `sort` query param pattern, else deferred).
-- Inline graph rebuild from the list (row action) — rebuild is detail-page-only to keep the list compact.
+- Inline graph rebuild from the list (row action) — rebuild is detail-page-only to keep the list compact. **Amended 2026-12-17 (user request):** now in scope, as an icon button in the Actions column.
 - A separate feature-flags dashboard — `GET /v1/config` is intentionally minimal (one boolean).
 
 </domain>

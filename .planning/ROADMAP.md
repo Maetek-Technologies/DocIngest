@@ -2,7 +2,7 @@
 
 **Current milestone:** v1.1 Graph Frontend
 **Last updated:** 2026-12-17
-**In progress:** Phase 17 (Document Graph Status), in review
+**In progress:** Phase 17 (Document Graph Status), in review (PR #30; tested locally by the user, list-row rebuild added)
 **Next:** Phase 18 (Entity Explorer)
 
 ---
@@ -112,10 +112,11 @@ Plans:
   2. Document list table shows entity count and relationship count in compact columns beside the status badge
   3. Document detail page shows a graph build section with status, entity count, relationship count, and last-built timestamp (and error message if failed)
   4. When GRAPH_RAG_ENABLED is false on the backend (`GET /v1/config` returns `graph_rag_enabled: false`), graph columns and sections are hidden — no broken UI
+  5. A graph rebuild can be started from a document's row in the list as well as from its detail page (added 2026-12-17 after user testing)
 **Plans:** 2/2 plans built, in review (branch `feat/document-graph-status`)
 Plans:
 - [x] 17-01-PLAN.md — `GET /v1/config` + per-document graph rebuild endpoint
-- [x] 17-02-PLAN.md — Graph column, document detail page, rebuild button, polling
+- [x] 17-02-PLAN.md — Graph column, document detail page, rebuild button (detail page and list row), polling
 **UI hint**: yes
 
 ### Phase 18: Entity Explorer
