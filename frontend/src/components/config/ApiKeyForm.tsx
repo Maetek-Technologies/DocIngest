@@ -16,7 +16,8 @@ import {
   VStack,
 } from "@chakra-ui/react";
 import { useApiKey } from "../../contexts/ApiKeyContext";
-import { getHealth } from "../../api/health";
+import { testApiKey } from "../../api/billing";
+import { isApiKeyRejected } from "../../utils/errors";
 
 export default function ApiKeyForm() {
   const { apiKey, setApiKey, clearApiKey, isSet } = useApiKey();
@@ -33,19 +34,21 @@ export default function ApiKeyForm() {
   const handleTest = async () => {
     setTesting(true);
     try {
-      const health = await getHealth();
+      await testApiKey(draft.trim());
       toast({
-        title: "Connection successful",
-        description: `Status: ${health.status}`,
+        title: "API key accepted",
         status: "success",
         duration: 3000,
       });
     } catch (err) {
+      const rejected = isApiKeyRejected(err);
       const message =
         err instanceof Error ? err.message : "Connection failed";
       toast({
-        title: "Connection failed",
-        description: message,
+        title: rejected ? "API key not accepted" : "Connection failed",
+        description: rejected
+          ? "The server doesn't recognise this key, or it has been disabled."
+          : message,
         status: "error",
         duration: 4000,
       });
@@ -96,7 +99,7 @@ export default function ApiKeyForm() {
             >
               Save
             </Button>
-            <Button onClick={handleTest} isLoading={testing} isDisabled={!isSet}>
+            <Button onClick={handleTest} isLoading={testing} isDisabled={!draft.trim()}>
               Test Connection
             </Button>
             <Button variant="ghost" onClick={handleClear} isDisabled={!isSet}>

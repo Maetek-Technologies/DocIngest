@@ -36,7 +36,11 @@ export default function UsageMeters({
           This month's usage
         </Heading>
         <Text className="text-xs text-gray-500 mb-4">
-          Since {new Date(usage.period_start).toLocaleDateString()}
+          Since{" "}
+          {/* Billing months start at midnight UTC, so keep the date in UTC. */}
+          {new Date(usage.period_start).toLocaleDateString(undefined, {
+            timeZone: "UTC",
+          })}
         </Text>
         <VStack align="stretch" spacing={4}>
           {METRICS.map(({ key, label }) => {

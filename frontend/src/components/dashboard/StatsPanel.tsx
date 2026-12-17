@@ -11,15 +11,22 @@ import {
 } from "@chakra-ui/react";
 import { useQuery } from "@tanstack/react-query";
 import { getDocumentStats } from "../../api/documents";
+import { isApiKeyRejected } from "../../utils/errors";
+import QueryErrorAlert from "../common/QueryErrorAlert";
 
 export default function StatsPanel() {
-  const { data: counts, isLoading } = useQuery({
+  const { data: counts, error, isLoading } = useQuery({
     queryKey: ["documentStats"],
     queryFn: getDocumentStats,
     refetchInterval: 10_000,
   });
 
   if (isLoading) return <Spinner />;
+  if (error && (!counts || isApiKeyRejected(error))) {
+    return (
+      <QueryErrorAlert error={error} fallback="Could not load document stats." />
+    );
+  }
 
   const total = counts?.total ?? 0;
   const pending =

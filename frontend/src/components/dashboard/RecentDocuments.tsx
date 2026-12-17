@@ -13,16 +13,26 @@ import {
   VStack,
 } from "@chakra-ui/react";
 import { useDocuments } from "../../hooks/useDocuments";
+import { formatDateTime } from "../../utils/dates";
+import { isApiKeyRejected } from "../../utils/errors";
+import QueryErrorAlert from "../common/QueryErrorAlert";
 import StatusBadge from "../documents/StatusBadge";
 
 export default function RecentDocuments() {
-  const { data, isLoading } = useDocuments({
+  const { data, error, isLoading } = useDocuments({
     per_page: 10,
     sort: "created_at",
     order: "desc",
   });
 
   if (isLoading) return <Spinner />;
+  // StatsPanel, just above, already reports a rejected key.
+  if (isApiKeyRejected(error)) return null;
+  if (error && !data) {
+    return (
+      <QueryErrorAlert error={error} fallback="Could not load recent documents." />
+    );
+  }
 
   const docs = data?.documents ?? [];
 
@@ -54,7 +64,7 @@ export default function RecentDocuments() {
                       <StatusBadge status={doc.status} />
                     </Td>
                     <Td className="text-xs text-gray-500">
-                      {new Date(doc.created_at).toLocaleString()}
+                      {formatDateTime(doc.created_at)}
                     </Td>
                   </Tr>
                 ))}

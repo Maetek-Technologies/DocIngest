@@ -11,6 +11,7 @@ import {
 } from "@chakra-ui/react";
 import { isAxiosError } from "axios";
 import { Link, useParams } from "react-router-dom";
+import QueryErrorAlert from "../components/common/QueryErrorAlert";
 import DetailField from "../components/documents/DetailField";
 import ErrorDetails from "../components/documents/ErrorDetails";
 import GraphBuildSection from "../components/documents/GraphBuildSection";
@@ -49,10 +50,12 @@ export default function DocumentDetailPage() {
 
       {!doc && !error && <Spinner />}
       {!doc && error && (
-        <Alert status="error" borderRadius="md">
-          <AlertIcon />
-          {notFound ? "Document not found." : "Could not load this document."}
-        </Alert>
+        <QueryErrorAlert
+          error={error}
+          fallback={
+            notFound ? "Document not found." : "Could not load this document."
+          }
+        />
       )}
 
       {doc && (

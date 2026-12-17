@@ -15,6 +15,11 @@ export async function getUsage(): Promise<UsageSummary> {
   return data;
 }
 
+// Every valid key may read its usage, whatever its scopes, so this checks the key itself.
+export async function testApiKey(apiKey: string): Promise<void> {
+  await client.get("/usage", { headers: { "X-API-Key": apiKey } });
+}
+
 export async function getPlans(): Promise<Plan[]> {
   const { data } = await client.get<Plan[]>("/plans");
   return data;

@@ -20,6 +20,8 @@ import { deleteDocument, reprocessDocument } from "../../api/documents";
 import type { DocumentListParams, DocumentResponse } from "../../api/types";
 import { useAppConfig } from "../../hooks/useAppConfig";
 import { useDocuments } from "../../hooks/useDocuments";
+import { isApiKeyRejected } from "../../utils/errors";
+import QueryErrorAlert from "../common/QueryErrorAlert";
 import FilterBar from "./FilterBar";
 import DocumentRow from "./DocumentRow";
 import DeleteConfirmDialog from "./DeleteConfirmDialog";
@@ -41,7 +43,7 @@ export default function DocumentTable() {
     ...(contentType && { content_type: contentType }),
   };
 
-  const { data, isLoading } = useDocuments(params);
+  const { data, error, isLoading } = useDocuments(params);
   const { graphRagEnabled } = useAppConfig();
   const toast = useToast();
   const qc = useQueryClient();
@@ -124,6 +126,8 @@ export default function DocumentTable() {
             <Box className="p-8 text-center">
               <Spinner />
             </Box>
+          ) : error && (!data || isApiKeyRejected(error)) ? (
+            <QueryErrorAlert error={error} fallback="Could not load documents." />
           ) : !data?.documents.length ? (
             <Text className="p-4 text-gray-500">No documents found</Text>
           ) : (
