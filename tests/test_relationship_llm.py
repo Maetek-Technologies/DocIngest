@@ -218,7 +218,8 @@ async def test_settings_validation(db):
         await routes.put_relationship_settings(ADMIN, _update(base_url="ftp://x"))
     assert exc.value.status_code == 422
     # Turning it off doesn't need a model.
-    assert not (await routes.put_relationship_settings(ADMIN, _update(enabled=False, model=""))).enabled
+    saved = await routes.put_relationship_settings(ADMIN, _update(enabled=False, model=""))
+    assert not saved.enabled
 
 
 async def test_models_route_uses_saved_key_only_for_the_same_server(db, monkeypatch):
