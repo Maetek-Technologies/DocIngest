@@ -9,6 +9,7 @@ import structlog
 from bson import ObjectId
 from fastapi import APIRouter, File, HTTPException, Query, Request, UploadFile
 from fastapi.responses import PlainTextResponse
+from motor.motor_asyncio import AsyncIOMotorDatabase
 from pydantic import BaseModel, Field, HttpUrl
 
 from docingest.api.auth import IngestScope, ReadScope, Tenant
@@ -26,7 +27,7 @@ from docingest.db.mongodb import (
     list_documents,
     update_document_status,
 )
-from docingest.db.qdrant import delete_doc_chunks, get_qdrant
+from docingest.db.qdrant import delete_doc_chunks, get_doc_chunks, get_qdrant
 from docingest.db.redis import get_redis_pool
 from docingest.db.usage import record_usage
 from docingest.models.document import ContentType, DocumentStatus, SourceType
@@ -387,6 +388,24 @@ async def list_documents_route(
     )
 
 
+async def _cleanup_graph(db: AsyncIOMotorDatabase, tenant_id: str, doc_id: str) -> None:
+    """Remove a document from the graph. Call before its chunks leave Qdrant."""
+    chunk_ids: list[str] = []
+    try:
+        chunks = await get_doc_chunks(await get_qdrant(), tenant_id, doc_id)
+        chunk_ids = [str(c.id) for c in chunks]
+    except Exception as e:
+        # Entities shared with other documents keep the old chunk IDs.
+        log.warning(
+            "graph_cleanup_chunks_unavailable",
+            doc_id=doc_id, tenant_id=tenant_id, error=str(e),
+        )
+    try:
+        await delete_doc_graph_data(db, tenant_id, doc_id, chunk_ids)
+    except Exception as e:
+        log.error("graph_cleanup_failed", doc_id=doc_id, tenant_id=tenant_id, error=str(e))
+
+
 @router.delete("/documents/{doc_id}")
 async def delete_document_route(tenant: IngestScope, doc_id: str):
     db = await get_db()
@@ -397,15 +416,7 @@ async def delete_document_route(tenant: IngestScope, doc_id: str):
     # Graph cleanup first (lenient — log and continue on failure, per D-03/D-05).
     # The graph-worker at graph_builder.py:119-121 provides defense-in-depth if this fails.
     if settings.graph_rag_enabled:
-        try:
-            await delete_doc_graph_data(db, tenant["tenant_id"], doc_id)
-        except Exception as e:
-            log.error(
-                "graph_cleanup_failed",
-                doc_id=doc_id,
-                tenant_id=tenant["tenant_id"],
-                error=str(e),
-            )
+        await _cleanup_graph(db, tenant["tenant_id"], doc_id)
 
     # Delete chunks from Qdrant
     qdrant = await get_qdrant()
@@ -436,15 +447,7 @@ async def reprocess_document(request: Request, tenant: IngestScope, doc_id: str)
     # Graph cleanup first (lenient — log and continue on failure, per D-03/D-05).
     # Must complete before version bump + enqueue per D-10 so the new pipeline starts clean.
     if settings.graph_rag_enabled:
-        try:
-            await delete_doc_graph_data(db, tenant["tenant_id"], doc_id)
-        except Exception as e:
-            log.error(
-                "graph_cleanup_failed",
-                doc_id=doc_id,
-                tenant_id=tenant["tenant_id"],
-                error=str(e),
-            )
+        await _cleanup_graph(db, tenant["tenant_id"], doc_id)
 
     # Delete existing chunks (may not exist on first processing)
     try:

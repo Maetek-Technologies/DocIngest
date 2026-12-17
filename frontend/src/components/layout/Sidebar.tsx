@@ -7,15 +7,23 @@ import {
   FiKey,
   FiSearch,
   FiSettings,
+  FiTag,
   FiUsers,
 } from "react-icons/fi";
 import { NavLink } from "react-router-dom";
 import type { IconType } from "react-icons";
 import { useAuth } from "../../contexts/AuthContext";
+import { useAppConfig } from "../../hooks/useAppConfig";
 
-const navItems: { to: string; label: string; icon: IconType }[] = [
+const navItems: {
+  to: string;
+  label: string;
+  icon: IconType;
+  graphOnly?: boolean;
+}[] = [
   { to: "/", label: "Dashboard", icon: FiHome },
   { to: "/documents", label: "Documents", icon: FiFile },
+  { to: "/entities", label: "Entities", icon: FiTag, graphOnly: true },
   { to: "/search", label: "Search", icon: FiSearch },
   { to: "/config", label: "Configuration", icon: FiSettings },
 ];
@@ -47,6 +55,7 @@ function NavItem({ to, label, icon: Icon }: { to: string; label: string; icon: I
 
 export default function Sidebar() {
   const { isAdmin } = useAuth();
+  const { graphRagEnabled } = useAppConfig();
 
   return (
     <Box
@@ -62,9 +71,11 @@ export default function Sidebar() {
         </Text>
       </Flex>
       <VStack spacing={1} align="stretch">
-        {navItems.map((item) => (
-          <NavItem key={item.to} {...item} />
-        ))}
+        {navItems
+          .filter((item) => graphRagEnabled || !item.graphOnly)
+          .map((item) => (
+            <NavItem key={item.to} {...item} />
+          ))}
         {isAdmin && (
           <>
             <Divider className="my-2 mx-4" borderColor="whiteAlpha.400" />

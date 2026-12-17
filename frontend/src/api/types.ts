@@ -283,3 +283,45 @@ export interface CheckoutResponse {
 export interface PortalResponse {
   portal_url: string;
 }
+
+// Mirrors EntityType in src/docingest/models/graph.py.
+export const ENTITY_TYPES = [
+  "person",
+  "organization",
+  "location",
+  "date",
+  "event",
+  "product",
+  "concept",
+  "other",
+] as const;
+export type EntityType = (typeof ENTITY_TYPES)[number];
+
+export interface EntitySummary {
+  id: string;
+  name: string;
+  entity_type: EntityType;
+  document_count: number;
+  passage_count: number;
+}
+
+export interface EntityListParams {
+  page: number;
+  per_page: number;
+  q?: string;
+  entity_type?: EntityType;
+  exclude_type?: EntityType;
+  sort?: "name" | "documents";
+  include_ids?: boolean;
+}
+
+export interface EntityListResponse {
+  entities: EntitySummary[];
+  total: number;
+  page: number;
+  per_page: number;
+}
+
+export interface EntityDetail extends EntitySummary {
+  documents: { id: string; source_ref: string }[];
+}

@@ -3,7 +3,7 @@ gsd_state_version: 1.0
 milestone: v1.1
 milestone_name: Graph Frontend
 status: in_progress
-stopped_at: Phase 17 complete
+stopped_at: Phase 18 in review
 last_updated: "2026-12-17T00:00:00.000Z"
 last_activity: 2026-12-17
 progress:
@@ -20,14 +20,14 @@ progress:
 See: .planning/PROJECT.md (updated 2026-04-17)
 
 **Core value:** Documents go in, searchable vectorized chunks come out — reliably and tenant-isolated.
-**Current focus:** Phase 18 — entity-explorer (not started)
+**Current focus:** Phase 18 — entity-explorer (in review)
 
 ## Current Position
 
-Phase: 17
-Plan: 2 of 2 complete
-Status: Complete (#30, merged 2026-12-17). Phase 18 is next.
-Last activity: 2026-12-17 — phase 17 merged; web UI fixes for API key errors and timestamps in review; hybrid search web UI merged (work outside numbered phases is listed in ROADMAP.md)
+Phase: 18
+Plan: 1 of 1 built
+Status: In review (branch `feat/entity-explorer`). Phase 17 complete.
+Last activity: 2026-12-17 — phase 17 merged; web UI fixes merged (#31); phase 18 built, in review; hybrid search web UI merged (work outside numbered phases is listed in ROADMAP.md)
 
 Progress: [####------] 2/5 phases complete
 
@@ -67,5 +67,5 @@ None.
 ## Session Continuity
 
 Last session: 2026-12-17
-Stopped at: Phase 17 complete
-Resume with: `/gsd:discuss-phase 18`
+Stopped at: Phase 18 in review
+Resume with: investigate the low relationship count, then `/gsd:discuss-phase 19`, once the Phase 18 PR is merged.

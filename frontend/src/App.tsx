@@ -9,6 +9,8 @@ import ProtectedRoute from "./components/auth/ProtectedRoute";
 import DashboardPage from "./pages/DashboardPage";
 import DocumentsPage from "./pages/DocumentsPage";
 import DocumentDetailPage from "./pages/DocumentDetailPage";
+import EntitiesPage from "./pages/EntitiesPage";
+import EntityDetailPage from "./pages/EntityDetailPage";
 import SearchPage from "./pages/SearchPage";
 import ConfigPage from "./pages/ConfigPage";
 import LoginPage from "./pages/LoginPage";
@@ -44,6 +46,8 @@ export default function App() {
                     <Route index element={<DashboardPage />} />
                     <Route path="documents" element={<DocumentsPage />} />
                     <Route path="documents/:id" element={<DocumentDetailPage />} />
+                    <Route path="entities" element={<EntitiesPage />} />
+                    <Route path="entities/:id" element={<EntityDetailPage />} />
                     <Route path="search" element={<SearchPage />} />
                     <Route path="config" element={<ConfigPage />} />
                     <Route path="admin/users" element={<UsersPage />} />

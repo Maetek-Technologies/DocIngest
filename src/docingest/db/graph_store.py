@@ -7,7 +7,7 @@ as the first parameter, following the pattern established in mongodb.py.
 import asyncio
 import re
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, Literal
 
 import numpy as np
 from bson import ObjectId
@@ -166,6 +166,8 @@ async def get_entity_by_id(
 
     If tenant_id is provided, includes it in the query for tenant-scope enforcement.
     """
+    if not ObjectId.is_valid(entity_id):
+        return None
     selector: dict[str, Any] = {"_id": ObjectId(entity_id)}
     if tenant_id is not None:
         selector["tenant_id"] = tenant_id
@@ -285,25 +287,44 @@ async def list_entities(
     q: str | None = None,
     page: int = 1,
     per_page: int = 50,
+    exclude_type: str | None = None,
+    sort: Literal["name", "documents"] = "name",
+    include_ids: bool = True,
 ) -> tuple[list[dict[str, Any]], int]:
     """Paginated entity listing. Returns (docs, total_count) tuple.
 
     Optional entity_type and q (name substring, case-insensitive) filters are AND-combined.
+    exclude_type leaves one type out; entity_type takes precedence over it.
+    sort="documents" puts the entities found in the most documents first.
+    Every entity gets document_count and passage_count; include_ids=False drops the
+    doc_ids and chunk_ids arrays, which can hold thousands of IDs.
     """
     query: dict[str, Any] = {"tenant_id": tenant_id}
     if entity_type:
         query["entity_type"] = entity_type
+    elif exclude_type:
+        query["entity_type"] = {"$ne": exclude_type}
     if q:
         query["name"] = {"$regex": re.escape(q), "$options": "i"}
 
     total = await db.entities.count_documents(query)
-    cursor = (
-        db.entities.find(query)
-        .sort("name", 1)
-        .skip((page - 1) * per_page)
-        .limit(per_page)
-    )
-    docs = await cursor.to_list(length=per_page)
+    # _id last: names repeat across types, and paging needs a stable order.
+    order: dict[str, int] = {"name": 1, "_id": 1}
+    if sort == "documents":
+        order = {"document_count": -1, **order}
+    hidden = {"embedding": 0} if include_ids else {"embedding": 0, "doc_ids": 0, "chunk_ids": 0}
+    pipeline: list[dict[str, Any]] = [
+        {"$match": query},
+        {"$addFields": {
+            "document_count": {"$size": {"$ifNull": ["$doc_ids", []]}},
+            "passage_count": {"$size": {"$ifNull": ["$chunk_ids", []]}},
+        }},
+        {"$sort": order},
+        {"$skip": (page - 1) * per_page},
+        {"$limit": per_page},
+        {"$project": hidden},
+    ]
+    docs = await db.entities.aggregate(pipeline).to_list(length=per_page)
     return docs, total
 
 
@@ -386,6 +407,8 @@ async def get_community_by_id(
     db: AsyncIOMotorDatabase, community_id: str, tenant_id: str
 ) -> dict[str, Any] | None:
     """Find a single community by ObjectId with tenant scope enforcement."""
+    if not ObjectId.is_valid(community_id):
+        return None
     return await db.communities.find_one(
         {"_id": ObjectId(community_id), "tenant_id": tenant_id}
     )
@@ -430,25 +453,32 @@ async def search_communities_by_embedding(
 
 
 async def delete_doc_graph_data(
-    db: AsyncIOMotorDatabase, tenant_id: str, doc_id: str
+    db: AsyncIOMotorDatabase,
+    tenant_id: str,
+    doc_id: str,
+    chunk_ids: list[str] | None = None,
 ) -> None:
     """Remove doc references from entities and relationships, delete orphans.
 
     1. $pull doc_id from doc_ids arrays, $inc mention_count by -1 on entities
     2. Delete entities/relationships where doc_ids becomes empty
+
+    ``chunk_ids`` are the document's chunks. Reprocessing gives chunks new IDs, so
+    without them the old ones would stay on entities shared with other documents.
     """
+    pull = {"doc_ids": doc_id, "chunk_ids": {"$in": chunk_ids or []}}
     # Step 1: Pull doc references and decrement mention count
     await asyncio.gather(
         db.entities.update_many(
             {"tenant_id": tenant_id, "doc_ids": doc_id},
             {
-                "$pull": {"doc_ids": doc_id},
+                "$pull": pull,
                 "$inc": {"mention_count": -1},
             },
         ),
         db.relationships.update_many(
             {"tenant_id": tenant_id, "doc_ids": doc_id},
-            {"$pull": {"doc_ids": doc_id}},
+            {"$pull": pull},
         ),
     )
 

@@ -118,7 +118,9 @@ async def build_graph(ctx: dict, doc_id: str, tenant_id: str, trace_id: str = ""
         # Stage 3: Clear stale graph data (re-processing)
         if doc.get("version", 1) > 1 or doc.get("graph_status") is not None:
             log.info("clearing stale graph data before rebuild")
-            await delete_doc_graph_data(db, tenant_id, doc_id)
+            await delete_doc_graph_data(
+                db, tenant_id, doc_id, [str(c.id) for c in chunks]
+            )
 
         # Stage 4: Extract entities and relationships from ALL chunks
         all_extracted_entities: list[dict] = []

@@ -3,10 +3,10 @@ import { getConfig } from "../api/config";
 
 // Graph UI stays hidden until the flag is known.
 export function useAppConfig() {
-  const { data } = useQuery({
+  const { data, isLoading } = useQuery({
     queryKey: ["config"],
     queryFn: getConfig,
     staleTime: Infinity,
   });
-  return { graphRagEnabled: data?.graph_rag_enabled ?? false };
+  return { graphRagEnabled: data?.graph_rag_enabled ?? false, isLoading };
 }
