@@ -20,6 +20,7 @@ import {
 } from "@chakra-ui/react";
 import type { LogEntry, LogListParams } from "../../api/types";
 import { useLogs } from "../../hooks/useLogs";
+import { formatDateTime } from "../../utils/dates";
 
 const levelColors: Record<string, string> = {
   info: "blue",
@@ -142,7 +143,7 @@ export default function LogTable() {
                     }
                   >
                     <Td className="text-xs text-gray-500 whitespace-nowrap">
-                      {new Date(log.created_at).toLocaleString()}
+                      {formatDateTime(log.created_at)}
                     </Td>
                     <Td>
                       <Badge

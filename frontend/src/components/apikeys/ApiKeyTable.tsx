@@ -36,6 +36,7 @@ import { FiCopy, FiPlus, FiTrash2 } from "react-icons/fi";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { createApiKey, deleteApiKey, updateApiKey } from "../../api/apiKeys";
 import type { ApiKeyEntry } from "../../api/types";
+import { formatDateTime } from "../../utils/dates";
 
 interface ApiKeyTableProps {
   keys: ApiKeyEntry[];
@@ -146,7 +147,7 @@ export default function ApiKeyTable({ keys }: ApiKeyTableProps) {
                 />
               </Td>
               <Td className="text-xs text-gray-500">
-                {new Date(k.created_at).toLocaleString()}
+                {formatDateTime(k.created_at)}
               </Td>
               <Td>
                 <Tooltip label="Delete key">

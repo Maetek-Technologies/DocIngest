@@ -29,6 +29,7 @@ import { FiPlus, FiTrash2 } from "react-icons/fi";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { createUser, deleteUser } from "../../api/auth";
 import type { UserResponse, UserRole } from "../../api/types";
+import { formatDateTime } from "../../utils/dates";
 
 interface UserTableProps {
   users: UserResponse[];
@@ -110,7 +111,7 @@ export default function UserTable({ users, currentUserId }: UserTableProps) {
                 </Badge>
               </Td>
               <Td className="text-xs text-gray-500">
-                {new Date(u.created_at).toLocaleString()}
+                {formatDateTime(u.created_at)}
               </Td>
               <Td>
                 <Tooltip

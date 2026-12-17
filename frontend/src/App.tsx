@@ -16,12 +16,16 @@ import UsersPage from "./pages/UsersPage";
 import LogsPage from "./pages/LogsPage";
 import ApiKeysPage from "./pages/ApiKeysPage";
 import BillingPage from "./pages/BillingPage";
+import { isApiKeyRejected } from "./utils/errors";
 
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
       staleTime: 10_000,
       refetchOnWindowFocus: false,
+      // Retrying can't fix a rejected key; it only delays the error message.
+      retry: (failureCount, error) =>
+        !isApiKeyRejected(error) && failureCount < 3,
     },
   },
 });

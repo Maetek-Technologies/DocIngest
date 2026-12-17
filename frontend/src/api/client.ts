@@ -9,7 +9,8 @@ const client = axios.create({
 
 client.interceptors.request.use((config) => {
   const apiKey = localStorage.getItem(API_KEY_STORAGE_KEY);
-  if (apiKey) {
+  // A request can carry its own key, e.g. to test one before saving it.
+  if (apiKey && !config.headers.has("X-API-Key")) {
     config.headers["X-API-Key"] = apiKey;
   }
   const jwt = localStorage.getItem(JWT_STORAGE_KEY);
