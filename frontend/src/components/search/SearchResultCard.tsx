@@ -4,11 +4,14 @@ import type { SearchResult } from "../../api/types";
 interface SearchResultCardProps {
   result: SearchResult;
   rank: number;
+  /** Show the score as-is (unbounded BM25) instead of as a percentage. */
+  rawScore?: boolean;
 }
 
 export default function SearchResultCard({
   result,
   rank,
+  rawScore = false,
 }: SearchResultCardProps) {
   return (
     <Card size="sm">
@@ -24,7 +27,9 @@ export default function SearchResultCard({
             <Badge variant="outline">{result.content_type}</Badge>
           </HStack>
           <Badge colorScheme="green" variant="subtle">
-            {(result.score * 100).toFixed(1)}%
+            {rawScore
+              ? `BM25 ${result.score.toFixed(2)}`
+              : `${(result.score * 100).toFixed(1)}%`}
           </Badge>
         </HStack>
 

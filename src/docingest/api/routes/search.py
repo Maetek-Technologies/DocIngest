@@ -71,6 +71,20 @@ class SearchResponse(BaseModel):
     search_mode: SearchMode = "vector"
 
 
+class SearchConfig(BaseModel):
+    hybrid_enabled: bool
+    hybrid_alpha: float
+
+
+@router.get("/search/config")
+async def search_config(tenant: ReadScope) -> SearchConfig:
+    """Whether bm25/hybrid modes are available, and the default ``hybrid_alpha``."""
+    return SearchConfig(
+        hybrid_enabled=settings.hybrid_search_enabled,
+        hybrid_alpha=settings.hybrid_alpha,
+    )
+
+
 @router.post("/search")
 async def semantic_search(tenant: ReadScope, request: SearchRequest):
     start = time.monotonic()

@@ -171,3 +171,12 @@ async def test_sparse_mode_without_collection_returns_empty(qdrant):
 def test_hybrid_alpha_is_validated():
     with pytest.raises(ValueError):
         route.SearchRequest(query="q", hybrid_alpha=1.5)
+
+
+@pytest.mark.parametrize("enabled", [True, False])
+async def test_search_config_reflects_settings(monkeypatch, enabled):
+    monkeypatch.setattr(settings, "hybrid_search_enabled", enabled)
+    monkeypatch.setattr(settings, "hybrid_alpha", 0.4)
+    config = await route.search_config(tenant=TENANT)
+    assert config.hybrid_enabled is enabled
+    assert config.hybrid_alpha == 0.4

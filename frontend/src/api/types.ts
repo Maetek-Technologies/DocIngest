@@ -96,6 +96,13 @@ export interface ReprocessResponse {
 }
 
 // Search
+export type SearchMode = "vector" | "bm25" | "hybrid";
+
+export interface SearchConfig {
+  hybrid_enabled: boolean;
+  hybrid_alpha: number;
+}
+
 export interface SearchFilters {
   content_type?: string[];
   source_ref?: string;
@@ -106,6 +113,8 @@ export interface SearchRequest {
   limit?: number;
   filters?: SearchFilters;
   rerank?: boolean;
+  search_mode?: SearchMode;
+  hybrid_alpha?: number;
 }
 
 export interface SearchResult {
@@ -122,6 +131,7 @@ export interface SearchResponse {
   results: SearchResult[];
   query_tokens: number;
   search_time_ms: number;
+  search_mode: SearchMode;
 }
 
 // Auth
