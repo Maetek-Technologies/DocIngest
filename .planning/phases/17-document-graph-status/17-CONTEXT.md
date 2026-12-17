@@ -86,6 +86,7 @@
   - Document exists + belongs to tenant (return 404 if not)
   - `doc["status"] == "complete"` (return 409 Conflict `"Document not ready for graph build"` otherwise)
   - `doc["graph_status"] != "building"` (return 409 Conflict `"Graph build already in progress"` otherwise, to avoid duplicate jobs)
+  - **Amended 2026-12-17 (user approved):** a build still "building" after 30 minutes counts as stalled and can be rebuilt. See 17-RESEARCH.md R-02.
 - **D-24:** Action: enqueue the existing `build_graph` ARQ job via the Redis pool onto queue `arq:queue:graph`, passing `doc_id`, `tenant_id`, `trace_id`. Before enqueueing, set the doc's `graph_status` to `"building"` and clear prior `graph_error`-ish fields in MongoDB — mirroring what the worker itself does at start-up, but setting it here avoids a UI flash of "failed" while the worker starts.
 - **D-25:** Response shape: `{"id": document_id, "graph_status": "building"}` (status code 202 Accepted).
 - **D-26:** Structured logging: `log.info("document_graph_rebuild_requested", doc_id=..., tenant_id=..., trace_id=...)`.
