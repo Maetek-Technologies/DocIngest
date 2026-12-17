@@ -325,3 +325,31 @@ export interface EntityListResponse {
 export interface EntityDetail extends EntitySummary {
   documents: { id: string; source_ref: string }[];
 }
+
+export interface RelationshipSettings {
+  enabled: boolean;
+  base_url: string;
+  model: string;
+  thinking: boolean;
+  extra_body: Record<string, unknown>;
+  max_concurrency: number;
+  timeout_seconds: number;
+  max_tokens: number;
+  api_key_set: boolean;
+}
+
+export type RelationshipSettingsUpdate = Omit<RelationshipSettings, "api_key_set"> & {
+  // null keeps the saved key, "" removes it.
+  api_key: string | null;
+};
+
+export interface RelationshipTestResult {
+  relationships: {
+    source: string;
+    target: string;
+    relation_type: string;
+    description: string;
+  }[];
+  elapsed_ms: number;
+  sample_text: string;
+}

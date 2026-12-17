@@ -7,6 +7,7 @@ import {
   FiKey,
   FiSearch,
   FiSettings,
+  FiShare2,
   FiTag,
   FiUsers,
 } from "react-icons/fi";
@@ -28,11 +29,17 @@ const navItems: {
   { to: "/config", label: "Configuration", icon: FiSettings },
 ];
 
-const adminItems: { to: string; label: string; icon: IconType }[] = [
+const adminItems: {
+  to: string;
+  label: string;
+  icon: IconType;
+  graphOnly?: boolean;
+}[] = [
   { to: "/admin/users", label: "Users", icon: FiUsers },
   { to: "/admin/logs", label: "Logs", icon: FiActivity },
   { to: "/admin/api-keys", label: "API Keys", icon: FiKey },
   { to: "/admin/billing", label: "Billing & Usage", icon: FiCreditCard },
+  { to: "/admin/graph", label: "Graph Settings", icon: FiShare2, graphOnly: true },
 ];
 
 function NavItem({ to, label, icon: Icon }: { to: string; label: string; icon: IconType }) {
@@ -82,9 +89,11 @@ export default function Sidebar() {
             <Text className="px-6 text-xs font-semibold uppercase tracking-wider" color="whiteAlpha.600">
               Admin
             </Text>
-            {adminItems.map((item) => (
-              <NavItem key={item.to} {...item} />
-            ))}
+            {adminItems
+              .filter((item) => graphRagEnabled || !item.graphOnly)
+              .map((item) => (
+                <NavItem key={item.to} {...item} />
+              ))}
           </>
         )}
       </VStack>

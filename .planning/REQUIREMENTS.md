@@ -33,10 +33,10 @@ Surface the per-document graph build fields already returned by the v1.0.1 API.
 
 New page / view for browsing entities extracted across a tenant.
 
-- [ ] **ENT-01** — Entity list page (`/entities`) with paginated table: name, entity_type, document count, passage count (replaces mention_count, which is unreliable) — Phase: 18 — Status: In review
-- [ ] **ENT-02** — Filter entities by type (dropdown / multi-select using EntityType enum values) — Phase: 18 — Status: In review
-- [ ] **ENT-03** — Search entities by name (substring match, server-side) — Phase: 18 — Status: In review
-- [ ] **ENT-04** — Entity detail view shows linked documents (clickable back to `/documents/{id}`) — Phase: 18 — Status: In review
+- [x] **ENT-01** — Entity list page (`/entities`) with paginated table: name, entity_type, document count, passage count (replaces mention_count, which is unreliable) — Phase: 18 — Status: Complete
+- [x] **ENT-02** — Filter entities by type (dropdown / multi-select using EntityType enum values) — Phase: 18 — Status: Complete
+- [x] **ENT-03** — Search entities by name (substring match, server-side) — Phase: 18 — Status: Complete
+- [x] **ENT-04** — Entity detail view shows linked documents (clickable back to `/documents/{id}`) — Phase: 18 — Status: Complete
 - [x] **ENT-05** — Backend API endpoints for list/filter/search/detail — new `/v1/graph/entities` endpoints backing the UI — Phase: 16 — Status: Pending
 
 ## Community Browser (Category: COMM-UI)
@@ -79,10 +79,10 @@ Extend the existing search page to optionally surface community summaries alongs
 | DOC-GRAPH-02 | Phase 17 | Complete |
 | DOC-GRAPH-03 | Phase 17 | Complete |
 | DOC-GRAPH-04 | Phase 17 | Complete |
-| ENT-01 | Phase 18 | In review |
-| ENT-02 | Phase 18 | In review |
-| ENT-03 | Phase 18 | In review |
-| ENT-04 | Phase 18 | In review |
+| ENT-01 | Phase 18 | Complete |
+| ENT-02 | Phase 18 | Complete |
+| ENT-03 | Phase 18 | Complete |
+| ENT-04 | Phase 18 | Complete |
 | ENT-05 | Phase 16 | Complete |
 | COMM-UI-01 | Phase 19 | Pending |
 | COMM-UI-02 | Phase 19 | Pending |

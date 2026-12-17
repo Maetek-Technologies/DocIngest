@@ -10,6 +10,7 @@ import time
 from datetime import UTC, datetime
 
 import structlog
+from bson import ObjectId
 
 from docingest.logging_config import configure_logging
 
@@ -28,12 +29,76 @@ from docingest.db.redis import get_redis_settings  # noqa: E402
 from docingest.models.document import DocumentStatus  # noqa: E402
 from docingest.services.app_logger import log_event  # noqa: E402
 from docingest.services.entity_extraction import (  # noqa: E402
-    extract_entities_async,
-    extract_relationships_async,
+    analyze_chunk_async,
     resolve_entity,
+)
+from docingest.services.relationship_llm import (  # noqa: E402
+    RelationshipLLMSettings,
+    extract_many,
+    load_settings,
 )
 
 log = structlog.get_logger()
+
+# While the model works, touch the document this often. The API treats a build with no
+# update for 30 minutes as stalled (GRAPH_BUILD_STALE_AFTER).
+HEARTBEAT_SECONDS = 60
+
+
+async def _heartbeat(db, doc_id: str) -> None:  # noqa: ANN001
+    while True:
+        await asyncio.sleep(HEARTBEAT_SECONDS)
+        await db.documents.update_one(
+            {"_id": ObjectId(doc_id)}, {"$set": {"updated_at": datetime.now(UTC)}}
+        )
+
+
+async def _load_llm_settings(db) -> RelationshipLLMSettings:  # noqa: ANN001
+    try:
+        return await load_settings(db)
+    except Exception as e:
+        log.warning("relationship_llm_settings_unavailable", error=str(e))
+        return RelationshipLLMSettings()
+
+
+async def collect_relationships(
+    db,  # noqa: ANN001
+    doc_id: str,
+    cfg: RelationshipLLMSettings,
+    analysed: list[tuple[str, str, list[dict], list[dict]]],
+) -> tuple[list[dict], dict[str, int]]:
+    """Pick each passage's relationships: the model's when it answers, else the fallback.
+
+    *analysed* holds (chunk_text, chunk_id, entities, fallback_relationships).
+    """
+    stats = {"llm_passages": 0, "llm_failed": 0}
+    chosen: list[list[dict]] = [fallback for _, _, _, fallback in analysed]
+    if cfg.ready:
+        jobs = []
+        for i, (text, _, entities, _) in enumerate(analysed):
+            names = sorted({e["name"] for e in entities if e["entity_type"] != "date"})
+            if len(names) >= 2:
+                jobs.append((i, text, names))
+        if jobs:
+            heartbeat = asyncio.create_task(_heartbeat(db, doc_id))
+            try:
+                results = await extract_many(cfg, [(text, names) for _, text, names in jobs])
+            finally:
+                heartbeat.cancel()
+            for (i, _, _), result in zip(jobs, results, strict=True):
+                stats["llm_passages"] += 1
+                if result is None:
+                    stats["llm_failed"] += 1
+                else:
+                    chosen[i] = result
+            if stats["llm_failed"]:
+                log.warning("relationship_llm_fell_back", **stats)
+    relationships = [
+        {**rel, "chunk_id": chunk_id}
+        for (_, chunk_id, _, _), rels in zip(analysed, chosen, strict=True)
+        for rel in rels
+    ]
+    return relationships, stats
 
 
 async def build_graph(ctx: dict, doc_id: str, tenant_id: str, trace_id: str = "") -> None:
@@ -124,15 +189,14 @@ async def build_graph(ctx: dict, doc_id: str, tenant_id: str, trace_id: str = ""
 
         # Stage 4: Extract entities and relationships from ALL chunks
         all_extracted_entities: list[dict] = []
-        all_extracted_relationships: list[dict] = []
+        analysed: list[tuple[str, str, list[dict], list[dict]]] = []
 
         for chunk in chunks:
             text = chunk.payload["chunk_text"]
             chunk_id = str(chunk.id)
 
             try:
-                entities = await extract_entities_async(text)
-                relationships = await extract_relationships_async(text, entities)
+                entities, verb_rels, cooccurring = await analyze_chunk_async(text)
             except Exception as e:
                 log.warning(
                     "entity extraction failed for chunk, skipping",
@@ -148,14 +212,12 @@ async def build_graph(ctx: dict, doc_id: str, tenant_id: str, trace_id: str = ""
                     "chunk_id": chunk_id,
                 })
 
-            for rel in relationships:
-                all_extracted_relationships.append({
-                    "source": rel["source"],
-                    "target": rel["target"],
-                    "relation_type": rel["relation_type"],
-                    "description": rel["description"],
-                    "chunk_id": chunk_id,
-                })
+            analysed.append((text, chunk_id, entities, verb_rels + cooccurring))
+
+        llm_settings = await _load_llm_settings(db)
+        all_extracted_relationships, llm_stats = await collect_relationships(
+            db, doc_id, llm_settings, analysed
+        )
 
         # Stage 5: Batch entity resolution and upsert
         try:
@@ -270,6 +332,8 @@ async def build_graph(ctx: dict, doc_id: str, tenant_id: str, trace_id: str = ""
                     "relationship_count": relationship_count,
                     "chunks_processed": len(chunks),
                     "elapsed_ms": elapsed_ms,
+                    "relationship_model": llm_settings.model if llm_settings.ready else None,
+                    **llm_stats,
                 },
             )
         )
@@ -319,6 +383,6 @@ class WorkerSettings:
     redis_settings = get_redis_settings()
     queue_name = "arq:queue:graph"
     max_jobs = 4
-    job_timeout = 600
+    job_timeout = settings.graph_job_timeout_seconds
     max_tries = 2
     retry_delay = 30

@@ -3,12 +3,12 @@ gsd_state_version: 1.0
 milestone: v1.1
 milestone_name: Graph Frontend
 status: in_progress
-stopped_at: Phase 18 in review
+stopped_at: Phase 18 complete; AI relationship extraction in review
 last_updated: "2026-12-17T00:00:00.000Z"
 last_activity: 2026-12-17
 progress:
   total_phases: 5
-  completed_phases: 2
+  completed_phases: 3
   total_plans: 3
   completed_plans: 3
 ---
@@ -20,16 +20,16 @@ progress:
 See: .planning/PROJECT.md (updated 2026-04-17)
 
 **Core value:** Documents go in, searchable vectorized chunks come out — reliably and tenant-isolated.
-**Current focus:** Phase 18 — entity-explorer (in review)
+**Current focus:** AI relationship extraction (in review), then Phase 19 — community-browser
 
 ## Current Position
 
 Phase: 18
 Plan: 1 of 1 built
-Status: In review (branch `feat/entity-explorer`). Phase 17 complete.
-Last activity: 2026-12-17 — phase 17 merged; web UI fixes merged (#31); phase 18 built, in review; hybrid search web UI merged (work outside numbered phases is listed in ROADMAP.md)
+Status: Phase 18 complete (#32). AI relationship extraction in review (branch `feat/llm-relationships`).
+Last activity: 2026-12-17 — phase 18 merged (#32); AI relationship extraction built, in review; phase 17 merged; web UI fixes merged (#31); hybrid search web UI merged (work outside numbered phases is listed in ROADMAP.md)
 
-Progress: [####------] 2/5 phases complete
+Progress: [######----] 3/5 phases complete
 
 ## Performance Metrics
 
@@ -67,5 +67,5 @@ None.
 ## Session Continuity
 
 Last session: 2026-12-17
-Stopped at: Phase 18 in review
-Resume with: investigate the low relationship count, then `/gsd:discuss-phase 19`, once the Phase 18 PR is merged.
+Stopped at: Phase 18 complete; AI relationship extraction in review
+Resume with: merge the AI relationship extraction PR, rebuild graphs, then `/gsd:discuss-phase 19`.

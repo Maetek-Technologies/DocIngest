@@ -11,6 +11,7 @@ import DocumentsPage from "./pages/DocumentsPage";
 import DocumentDetailPage from "./pages/DocumentDetailPage";
 import EntitiesPage from "./pages/EntitiesPage";
 import EntityDetailPage from "./pages/EntityDetailPage";
+import GraphSettingsPage from "./pages/GraphSettingsPage";
 import SearchPage from "./pages/SearchPage";
 import ConfigPage from "./pages/ConfigPage";
 import LoginPage from "./pages/LoginPage";
@@ -54,6 +55,7 @@ export default function App() {
                     <Route path="admin/logs" element={<LogsPage />} />
                     <Route path="admin/api-keys" element={<ApiKeysPage />} />
                     <Route path="admin/billing" element={<BillingPage />} />
+                    <Route path="admin/graph" element={<GraphSettingsPage />} />
                   </Route>
                 </Route>
               </Routes>

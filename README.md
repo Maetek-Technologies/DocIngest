@@ -175,7 +175,7 @@ Environment variables (see `.env.example` for defaults):
 
 Beyond vector search, DocIngest can build a **knowledge graph** from your corpus — turning unstructured documents into queryable entities, relationships, and topical communities. It's gated behind `GRAPH_RAG_ENABLED` and runs as its own worker, so it never slows the core pipeline.
 
-**Pipeline:** after a document completes, the `graph-worker` runs spaCy NER + subject-verb-object relationship extraction, deduplicates entities into a tenant-scoped MongoDB graph store, then — on demand — clusters them with the Leiden algorithm at multiple resolutions and writes TF-IDF extractive summaries for each community.
+**Pipeline:** after a document completes, the `graph-worker` runs spaCy NER, finds relationships (same-sentence co-occurrence plus subject-verb-object, or an AI model if you configure one), deduplicates entities into a tenant-scoped MongoDB graph store, then — on demand — clusters them with the Leiden algorithm at multiple resolutions and writes TF-IDF extractive summaries for each community.
 
 **Enable it:**
 
@@ -194,6 +194,8 @@ arq docingest.workers.graph_builder.WorkerSettings
 ```
 
 Then explore the graph via `GET /v1/graph/entities`, `GET /v1/graph/communities`, and `POST /v1/graph/communities/rebuild`. See [CLAUDE.md](CLAUDE.md#graph-rag-optional-feature) for tuning knobs.
+
+**AI relationship extraction (optional):** in the web UI, open **Admin → Graph Settings**, enter the address of any OpenAI-compatible server (vLLM, Ollama, OpenRouter, …) and an API key if it needs one, click **Load models** to pick a model, then **Test** and **Save**. Rebuild a document's graph to use it. The model reads each passage and names how its entities relate; answers that name unknown entities or quote text not in the passage are dropped. Passage text is sent to that server, so pick a hosted service only if that's acceptable for your documents. Large documents can take hours; raise `GRAPH_JOB_TIMEOUT_SECONDS` if needed.
 
 ## MCP & CLI
 

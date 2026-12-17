@@ -86,10 +86,16 @@ def extract_entities(text: str) -> list[dict]:
     Entities mapped to ``EntityType.OTHER`` are filtered out to reduce noise.
     Results are capped at ``settings.max_entities_per_chunk``.
     """
+    return _entities_from_doc(_parse(text))
+
+
+def _parse(text: str):  # noqa: ANN202
     nlp = _get_nlp()
     with _nlp_lock:
-        doc = nlp(text)
+        return nlp(text)
 
+
+def _entities_from_doc(doc) -> list[dict]:  # noqa: ANN001
     entities: list[dict] = []
     for ent in doc.ents:
         entity_type = _map_spacy_label(ent.label_)
@@ -130,10 +136,10 @@ def extract_relationships(text: str, entities: list[dict]) -> list[dict]:
 
     Returns list of dicts with keys: source, target, relation_type, description.
     """
-    nlp = _get_nlp()
-    with _nlp_lock:
-        doc = nlp(text)
+    return _svo_from_doc(_parse(text), entities)
 
+
+def _svo_from_doc(doc, entities: list[dict]) -> list[dict]:  # noqa: ANN001
     entity_names: set[str] = {e["name"].lower() for e in entities}
 
     relationships: list[dict] = []
@@ -167,6 +173,59 @@ def extract_relationships(text: str, entities: list[dict]) -> list[dict]:
                     )
 
     return relationships
+
+
+# ---------------------------------------------------------------------------
+# Same-sentence co-occurrence
+# ---------------------------------------------------------------------------
+
+CO_OCCURS = "co-occurs with"
+# A sentence naming more entities than this is usually a list or a heading.
+MAX_COOCCURRING_ENTITIES = 8
+
+
+def cooccurrence_relationships(
+    sentences: list[tuple[int, int, str]], entities: list[dict]
+) -> list[dict]:
+    """Link entities named in the same sentence.
+
+    *sentences* are (start_char, end_char, text). Dates are left out: they appear next to
+    almost everything. Each pair is listed once, in name order.
+    """
+    found: dict[tuple[str, str], str] = {}
+    for start, end, sentence in sentences:
+        names = sorted({
+            e["name"] for e in entities
+            if start <= e["start_char"] < end and e["entity_type"] != EntityType.DATE
+        })
+        if len(names) > MAX_COOCCURRING_ENTITIES:
+            continue
+        for i, source in enumerate(names):
+            for target in names[i + 1:]:
+                if source.lower() != target.lower():
+                    found.setdefault((source, target), " ".join(sentence.split())[:300])
+    return [
+        {"source": s, "target": t, "relation_type": CO_OCCURS, "description": d}
+        for (s, t), d in found.items()
+    ]
+
+
+def analyze_chunk(text: str) -> tuple[list[dict], list[dict], list[dict]]:
+    """Parse once; return (entities, verb relationships, same-sentence relationships)."""
+    doc = _parse(text)
+    entities = _entities_from_doc(doc)
+    sentences = [(s.start_char, s.end_char, s.text) for s in doc.sents]
+    return (
+        entities,
+        _svo_from_doc(doc, entities),
+        cooccurrence_relationships(sentences, entities),
+    )
+
+
+async def analyze_chunk_async(text: str) -> tuple[list[dict], list[dict], list[dict]]:
+    """Async wrapper for :func:`analyze_chunk`."""
+    loop = asyncio.get_running_loop()
+    return await loop.run_in_executor(None, analyze_chunk, text)
 
 
 # ---------------------------------------------------------------------------
