@@ -2,9 +2,11 @@ import asyncio
 import contextlib
 import hashlib
 import uuid
+from datetime import UTC, datetime, timedelta
 
 import httpx
 import structlog
+from bson import ObjectId
 from fastapi import APIRouter, File, HTTPException, Query, Request, UploadFile
 from fastapi.responses import PlainTextResponse
 from pydantic import BaseModel, Field, HttpUrl
@@ -22,6 +24,7 @@ from docingest.db.mongodb import (
     increment_version,
     insert_document,
     list_documents,
+    update_document_status,
 )
 from docingest.db.qdrant import delete_doc_chunks, get_qdrant
 from docingest.db.redis import get_redis_pool
@@ -120,6 +123,27 @@ async def _enqueue_conversion(doc_id: str, tenant_id: str, trace_id: str) -> Non
         tenant_id=tenant_id,
         trace_id=trace_id,
         _queue_name="arq:queue:convert",
+    )
+
+
+# A build normally ends within the graph worker's 10-minute job timeout. A timeout or
+# crash leaves "building" behind, so after this long a rebuild is allowed again.
+GRAPH_BUILD_STALE_AFTER = timedelta(minutes=30)
+
+
+class RebuildGraphResponse(BaseModel):
+    id: str
+    graph_status: str
+
+
+async def _enqueue_graph_build(doc_id: str, tenant_id: str, trace_id: str) -> None:
+    pool = await get_redis_pool()
+    await pool.enqueue_job(
+        "build_graph",
+        doc_id=doc_id,
+        tenant_id=tenant_id,
+        trace_id=trace_id,
+        _queue_name="arq:queue:graph",
     )
 
 
@@ -437,6 +461,72 @@ async def reprocess_document(request: Request, tenant: IngestScope, doc_id: str)
     log.info("document reprocessing", doc_id=doc_id, trace_id=trace_id)
 
     return {"id": doc_id, "status": "pending", "version": doc.get("version", 1) + 1}
+
+
+@router.post("/documents/{doc_id}/graph/rebuild", status_code=202)
+async def rebuild_document_graph(
+    request: Request, tenant: IngestScope, doc_id: str
+) -> RebuildGraphResponse:
+    """Queue a fresh graph build for one fully processed document."""
+    if not settings.graph_rag_enabled:
+        raise HTTPException(status_code=403, detail="Graph RAG is not enabled")
+
+    tenant_id = tenant["tenant_id"]
+    db = await get_db()
+    doc = await get_document(db, doc_id, tenant_id) if ObjectId.is_valid(doc_id) else None
+    if not doc:
+        raise HTTPException(status_code=404, detail="Document not found")
+    if doc["status"] != DocumentStatus.COMPLETE:
+        raise HTTPException(status_code=409, detail="Document not ready for graph build")
+
+    # One atomic check-and-set, so concurrent requests cannot queue two jobs.
+    now = datetime.now(UTC)
+    claimed = await db.documents.find_one_and_update(
+        {
+            "_id": ObjectId(doc_id),
+            "tenant_id": tenant_id,
+            "status": DocumentStatus.COMPLETE,
+            "$or": [
+                {"graph_status": {"$ne": "building"}},
+                {"updated_at": {"$lt": now - GRAPH_BUILD_STALE_AFTER}},
+            ],
+        },
+        {
+            "$set": {
+                "graph_status": "building",
+                "error": None,
+                "error_type": None,
+                "error_stage": None,
+                "updated_at": now,
+            }
+        },
+    )
+    if not claimed:
+        raise HTTPException(status_code=409, detail="Graph build already in progress")
+
+    state = getattr(request, "state", None)
+    trace_id = getattr(state, "trace_id", None) or uuid.uuid4().hex[:16]
+    try:
+        await _enqueue_graph_build(doc_id, tenant_id, trace_id)
+    except Exception as e:
+        log.error("graph_rebuild_enqueue_failed", doc_id=doc_id, error=str(e))
+        await update_document_status(
+            db,
+            doc_id,
+            DocumentStatus.COMPLETE,
+            extra_fields={
+                "graph_status": "failed",
+                "error": "Could not queue the graph build",
+                "error_type": "queue_error",
+                "error_stage": "graph_building",
+            },
+        )
+        raise HTTPException(status_code=503, detail="Could not queue the graph build") from e
+
+    log.info(
+        "document_graph_rebuild_requested", doc_id=doc_id, tenant_id=tenant_id, trace_id=trace_id
+    )
+    return RebuildGraphResponse(id=doc_id, graph_status="building")
 
 
 @router.get("/documents/{doc_id}/markdown")

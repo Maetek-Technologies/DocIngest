@@ -21,6 +21,8 @@ export type DocumentStatus =
 export type ContentType = "pdf" | "html" | "docx" | "txt" | "md";
 export type SourceType = "url" | "upload" | "batch" | "watch";
 
+export type GraphStatus = "building" | "complete" | "failed" | null;
+
 export interface DocumentResponse {
   id: string;
   tenant_id: string;
@@ -33,6 +35,10 @@ export interface DocumentResponse {
   error_stage: string | null;
   file_size_bytes: number;
   chunk_count: number;
+  graph_status: GraphStatus;
+  entity_count: number;
+  relationship_count: number;
+  graph_built_at: string | null;
   version: number;
   created_at: string;
   updated_at: string;
@@ -93,6 +99,16 @@ export interface ReprocessResponse {
   id: string;
   status: string;
   version: number;
+}
+
+export interface RebuildGraphResponse {
+  id: string;
+  graph_status: "building";
+}
+
+// App config
+export interface AppConfig {
+  graph_rag_enabled: boolean;
 }
 
 // Search

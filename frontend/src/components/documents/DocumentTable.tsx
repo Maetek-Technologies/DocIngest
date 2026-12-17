@@ -18,6 +18,7 @@ import {
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { deleteDocument, reprocessDocument } from "../../api/documents";
 import type { DocumentListParams, DocumentResponse } from "../../api/types";
+import { useAppConfig } from "../../hooks/useAppConfig";
 import { useDocuments } from "../../hooks/useDocuments";
 import FilterBar from "./FilterBar";
 import DocumentRow from "./DocumentRow";
@@ -41,6 +42,7 @@ export default function DocumentTable() {
   };
 
   const { data, isLoading } = useDocuments(params);
+  const { graphRagEnabled } = useAppConfig();
   const toast = useToast();
   const qc = useQueryClient();
   const { isOpen, onOpen, onClose } = useDisclosure();
@@ -131,6 +133,7 @@ export default function DocumentTable() {
                   <Th>Source</Th>
                   <Th>Type</Th>
                   <Th>Status</Th>
+                  {graphRagEnabled && <Th>Graph</Th>}
                   <Th>Size</Th>
                   <Th>Chunks</Th>
                   <Th>Version</Th>
@@ -147,6 +150,7 @@ export default function DocumentTable() {
                     onReprocess={handleReprocess}
                     onViewMarkdown={handleViewMarkdown}
                     isReprocessing={reprocessingId === doc.id}
+                    showGraph={graphRagEnabled}
                   />
                 ))}
               </Tbody>

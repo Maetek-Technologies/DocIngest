@@ -6,6 +6,7 @@ import type {
   DocumentListParams,
   DocumentListResponse,
   DocumentResponse,
+  RebuildGraphResponse,
   ReprocessResponse,
   UploadResponse,
   UrlIngestRequest,
@@ -73,6 +74,15 @@ export async function reprocessDocument(
 ): Promise<ReprocessResponse> {
   const { data } = await client.post<ReprocessResponse>(
     `/documents/${docId}/reprocess`
+  );
+  return data;
+}
+
+export async function rebuildGraph(
+  docId: string
+): Promise<RebuildGraphResponse> {
+  const { data } = await client.post<RebuildGraphResponse>(
+    `/documents/${docId}/graph/rebuild`
   );
   return data;
 }

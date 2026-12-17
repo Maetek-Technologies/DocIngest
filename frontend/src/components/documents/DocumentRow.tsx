@@ -1,6 +1,10 @@
-import { IconButton, Td, Tooltip, Tr } from "@chakra-ui/react";
+import { Box, IconButton, Td, Text, Tooltip, Tr } from "@chakra-ui/react";
 import { FiEye, FiRefreshCw, FiTrash2 } from "react-icons/fi";
+import { Link } from "react-router-dom";
 import type { DocumentResponse } from "../../api/types";
+import { formatDateTime, formatRelative } from "../../utils/dates";
+import { formatBytes } from "../../utils/format";
+import GraphBadge from "./GraphBadge";
 import StatusBadge from "./StatusBadge";
 
 interface DocumentRowProps {
@@ -9,14 +13,16 @@ interface DocumentRowProps {
   onReprocess: (docId: string) => void;
   onViewMarkdown?: (docId: string) => void;
   isReprocessing: boolean;
+  showGraph: boolean;
 }
 
-function formatBytes(bytes: number): string {
-  if (bytes === 0) return "0 B";
-  const k = 1024;
-  const sizes = ["B", "KB", "MB", "GB"];
-  const i = Math.floor(Math.log(bytes) / Math.log(k));
-  return `${parseFloat((bytes / Math.pow(k, i)).toFixed(1))} ${sizes[i]}`;
+function graphTooltip(doc: DocumentResponse): string | undefined {
+  if (doc.graph_status === "failed") {
+    return (doc.error ?? "Graph build failed").slice(0, 120);
+  }
+  return doc.graph_built_at
+    ? `Built: ${formatRelative(doc.graph_built_at)}`
+    : undefined;
 }
 
 export default function DocumentRow({
@@ -25,6 +31,7 @@ export default function DocumentRow({
   onReprocess,
   onViewMarkdown,
   isReprocessing,
+  showGraph,
 }: DocumentRowProps) {
   const canViewMarkdown =
     doc.status === "converted" || doc.status === "chunking" || doc.status === "complete";
@@ -32,17 +39,34 @@ export default function DocumentRow({
   return (
     <Tr>
       <Td className="max-w-xs truncate" title={doc.source_ref}>
-        {doc.source_ref}
+        <Link
+          to={`/documents/${doc.id}`}
+          className="text-blue-600 hover:underline"
+        >
+          {doc.source_ref}
+        </Link>
       </Td>
       <Td>{doc.content_type}</Td>
       <Td>
         <StatusBadge status={doc.status} />
       </Td>
+      {showGraph && (
+        <Td>
+          <Tooltip label={graphTooltip(doc)}>
+            <Box display="inline-block">
+              <GraphBadge status={doc.graph_status} />
+              <Text fontSize="xs">
+                {doc.entity_count}E / {doc.relationship_count}R
+              </Text>
+            </Box>
+          </Tooltip>
+        </Td>
+      )}
       <Td className="text-xs">{formatBytes(doc.file_size_bytes)}</Td>
       <Td>{doc.chunk_count}</Td>
       <Td>v{doc.version}</Td>
       <Td className="text-xs text-gray-500">
-        {new Date(doc.created_at).toLocaleString()}
+        {formatDateTime(doc.created_at)}
       </Td>
       <Td>
         {canViewMarkdown && onViewMarkdown && (

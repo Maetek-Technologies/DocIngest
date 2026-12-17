@@ -107,7 +107,21 @@ async def delete_document(db: AsyncIOMotorDatabase, doc_id: str, tenant_id: str)
 async def increment_version(db: AsyncIOMotorDatabase, doc_id: str) -> None:
     await db.documents.update_one(
         {"_id": ObjectId(doc_id)},
-        {"$inc": {"version": 1}, "$set": {"status": "pending", "updated_at": datetime.now(UTC)}},
+        {
+            "$inc": {"version": 1},
+            "$set": {
+                "status": "pending",
+                "updated_at": datetime.now(UTC),
+                # Results of the previous version no longer apply.
+                "graph_status": None,
+                "entity_count": 0,
+                "relationship_count": 0,
+                "graph_built_at": None,
+                "error": None,
+                "error_type": None,
+                "error_stage": None,
+            },
+        },
     )
 
 
