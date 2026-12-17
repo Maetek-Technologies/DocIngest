@@ -31,7 +31,7 @@
 - Consolidating/replacing the existing `MarkdownPreviewModal` — the modal stays; detail page is purely additive. Modal-vs-page cleanup is a future tech-debt task.
 - Exposing any tenant/admin flag to toggle `graph_rag_enabled` at runtime — requires server restart today, explicitly deferred in REQUIREMENTS.md.
 - Sort by graph columns in the list — Claude's discretion (can be added if trivial with existing `sort` query param pattern, else deferred).
-- Inline graph rebuild from the list (row action) — rebuild is detail-page-only to keep the list compact.
+- Inline graph rebuild from the list (row action) — rebuild is detail-page-only to keep the list compact. **Amended 2026-12-17 (user request):** now in scope, as an icon button in the Actions column.
 - A separate feature-flags dashboard — `GET /v1/config` is intentionally minimal (one boolean).
 
 </domain>
@@ -86,6 +86,7 @@
   - Document exists + belongs to tenant (return 404 if not)
   - `doc["status"] == "complete"` (return 409 Conflict `"Document not ready for graph build"` otherwise)
   - `doc["graph_status"] != "building"` (return 409 Conflict `"Graph build already in progress"` otherwise, to avoid duplicate jobs)
+  - **Amended 2026-12-17 (user approved):** a build still "building" after 30 minutes counts as stalled and can be rebuilt. See 17-RESEARCH.md R-02.
 - **D-24:** Action: enqueue the existing `build_graph` ARQ job via the Redis pool onto queue `arq:queue:graph`, passing `doc_id`, `tenant_id`, `trace_id`. Before enqueueing, set the doc's `graph_status` to `"building"` and clear prior `graph_error`-ish fields in MongoDB — mirroring what the worker itself does at start-up, but setting it here avoids a UI flash of "failed" while the worker starts.
 - **D-25:** Response shape: `{"id": document_id, "graph_status": "building"}` (status code 202 Accepted).
 - **D-26:** Structured logging: `log.info("document_graph_rebuild_requested", doc_id=..., tenant_id=..., trace_id=...)`.

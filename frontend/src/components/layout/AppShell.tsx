@@ -15,7 +15,9 @@ const titleMap: Record<string, string> = {
 
 export default function AppShell() {
   const { pathname } = useLocation();
-  const title = titleMap[pathname] ?? "DocIngest";
+  const title =
+    titleMap[pathname] ??
+    (pathname.startsWith("/documents/") ? "Document" : "DocIngest");
 
   return (
     <Flex className="min-h-screen" bg="gray.50">

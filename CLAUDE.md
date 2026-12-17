@@ -190,6 +190,7 @@ ruff check --fix src/  # Auto-fix lint issues
 - Error responses use `{"error": {"code": "...", "message": "...", "details": {}}}` format
 - Rate limiting enforced per API key via Redis token-bucket (fail-open)
 - `GET /v1/documents/stats` returns aggregated counts by status (used by dashboard instead of client-side filtering)
+- `GET /v1/config` is public and returns `graph_rag_enabled`; the web UI uses it to show or hide graph features. Never add secrets to it.
 - `POST /v1/search` takes `search_mode` (`vector` default | `bm25` | `hybrid`) and optional `hybrid_alpha`. Non-vector modes return 403 unless `HYBRID_SEARCH_ENABLED`, and 409 if the tenant's collection has no sparse vectors yet. Hybrid fuses dense + BM25 with weighted RRF (`services/hybrid_search.py`), scores normalized to 0..1, then reranks as usual. `GET /v1/search/config` returns `hybrid_enabled` and the default `hybrid_alpha`; the web UI uses it to show or hide the search-mode selector.
 
 ### Docker
@@ -207,6 +208,7 @@ ruff check --fix src/  # Auto-fix lint issues
 ### Graph RAG (optional feature)
 - **Gating**: All graph functionality is gated by `GRAPH_RAG_ENABLED=true`. When false, the `/v1/graph/*` routes return 403 and the graph worker no-ops. Graph indexes are only created in the API lifespan when this flag is true.
 - **Async, separate pipeline**: Graph building is NOT inline with chunking — it runs as its own ARQ job (`build_graph`) on a dedicated queue, triggered after a document reaches `COMPLETE` status. The `graph-worker` Docker service runs separately from chunker/converter.
+- **Rebuilding one document**: `POST /v1/documents/{id}/graph/rebuild` (ingest scope) re-queues `build_graph` for a `complete` document. It returns 409 while a build is in progress; one still `building` after 30 minutes counts as stalled and can be rebuilt. `frontend/src/utils/graph.ts` mirrors that limit.
 - **Community detection is on-demand**: Communities are not built per-document. Trigger a tenant-wide rebuild via `POST /v1/graph/communities/rebuild`. The Leiden algorithm runs at multiple resolution levels (`COMMUNITY_RESOLUTIONS`, default `[0.1, 0.5, 1.0]`) producing hierarchical communities, each with a TF-IDF extractive summary embedded via FastEmbed.
 - **Collections**: `entities`, `relationships`, `communities` (all in MongoDB; tenant-scoped).
 - **spaCy model**: `en_core_web_lg` must be installed in the graph-worker image (`python -m spacy download en_core_web_lg`); the Dockerfile handles this. Locally, install it before running the worker.

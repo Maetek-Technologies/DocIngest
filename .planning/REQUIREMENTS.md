@@ -24,10 +24,10 @@ This file tracks the **v1.1 Graph Frontend** milestone only. v1.1 adds frontend 
 
 Surface the per-document graph build fields already returned by the v1.0.1 API.
 
-- [ ] **DOC-GRAPH-01** — Document list shows graph status badge — Phase: 17 — Status: Pending
-- [ ] **DOC-GRAPH-02** — Document list shows entity and relationship counts (compact) — Phase: 17 — Status: Pending
-- [ ] **DOC-GRAPH-03** — Document detail page shows full graph build metadata (status, counts, last-built timestamp, error if any) — Phase: 17 — Status: Pending
-- [ ] **DOC-GRAPH-04** — Graph UI is gated: hides graph columns/sections when the `graph_status` field is `null` for all documents (signals `GRAPH_RAG_ENABLED=false` on backend) — Phase: 17 — Status: Pending
+- [ ] **DOC-GRAPH-01** — Document list shows graph status badge — Phase: 17 — Status: In review
+- [ ] **DOC-GRAPH-02** — Document list shows entity and relationship counts (compact) — Phase: 17 — Status: In review
+- [ ] **DOC-GRAPH-03** — Document detail page shows full graph build metadata (status, counts, last-built timestamp, error if any) — Phase: 17 — Status: In review
+- [ ] **DOC-GRAPH-04** — Graph UI is gated: hides graph columns/sections when `GET /v1/config` returns `graph_rag_enabled: false` — Phase: 17 — Status: In review
 
 ## Entity Explorer (Category: ENT)
 
@@ -75,10 +75,10 @@ Extend the existing search page to optionally surface community summaries alongs
 
 | REQ-ID | Phase | Status |
 |---|---|---|
-| DOC-GRAPH-01 | Phase 17 | Pending |
-| DOC-GRAPH-02 | Phase 17 | Pending |
-| DOC-GRAPH-03 | Phase 17 | Pending |
-| DOC-GRAPH-04 | Phase 17 | Pending |
+| DOC-GRAPH-01 | Phase 17 | In review |
+| DOC-GRAPH-02 | Phase 17 | In review |
+| DOC-GRAPH-03 | Phase 17 | In review |
+| DOC-GRAPH-04 | Phase 17 | In review |
 | ENT-01 | Phase 18 | Pending |
 | ENT-02 | Phase 18 | Pending |
 | ENT-03 | Phase 18 | Pending |

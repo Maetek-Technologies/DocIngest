@@ -123,6 +123,7 @@ DocIngest uses two auth mechanisms: **API keys** (`X-API-Key` header) for docume
 | `POST` | `/v1/documents/{id}/reprocess` | Re-convert and re-chunk |
 | `POST` | `/v1/search` | Vector, BM25 or hybrid search (`search_mode`) + reranking |
 | `GET` | `/v1/search/config` | Whether hybrid search is enabled, and the default `hybrid_alpha` |
+| `GET` | `/v1/config` | Feature flags for the web UI (no auth) |
 | `GET` | `/v1/health` | Health check (no auth) |
 
 **Graph RAG** (API key; requires `GRAPH_RAG_ENABLED=true`, else `403`)
@@ -135,6 +136,7 @@ DocIngest uses two auth mechanisms: **API keys** (`X-API-Key` header) for docume
 | `GET` | `/v1/graph/communities/{id}` | Community detail + members |
 | `POST` | `/v1/graph/communities/rebuild` | Rebuild communities (Leiden) |
 | `POST` | `/v1/graph/search` | Semantic search over community summaries |
+| `POST` | `/v1/documents/{id}/graph/rebuild` | Rebuild one document's graph |
 
 **Auth & admin** (JWT): `/v1/auth/*` (login, bootstrap, `/me`, user CRUD) and `/v1/admin/*` (application logs, API-key management).
 

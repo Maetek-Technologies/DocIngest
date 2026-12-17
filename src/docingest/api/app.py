@@ -11,6 +11,7 @@ from docingest.api.routes import (
     admin,
     auth,
     billing,
+    config,
     documents,
     graph,
     health,
@@ -90,6 +91,7 @@ app.add_middleware(RequestLoggingMiddleware)
 app.add_middleware(RateLimitHeaderMiddleware)
 
 app.include_router(health.router, prefix="/v1", tags=["health"])
+app.include_router(config.router, prefix="/v1", tags=["config"])
 app.include_router(documents.router, prefix="/v1", tags=["documents"])
 app.include_router(search.router, prefix="/v1", tags=["search"])
 app.include_router(usage.router, prefix="/v1", tags=["usage"])
