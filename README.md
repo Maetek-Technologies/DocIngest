@@ -130,8 +130,8 @@ DocIngest uses two auth mechanisms: **API keys** (`X-API-Key` header) for docume
 
 | Method | Path | Description |
 |--------|------|-------------|
-| `GET` | `/v1/graph/entities` | List entities (paginated) |
-| `GET` | `/v1/graph/entities/{id}` | Entity detail + neighbors |
+| `GET` | `/v1/graph/entities` | List entities: `q`, `entity_type`, `exclude_type`, `sort` (`name` or `documents`), `include_ids` |
+| `GET` | `/v1/graph/entities/{id}` | Entity detail with counts and the documents that mention it |
 | `GET` | `/v1/graph/communities` | List communities |
 | `GET` | `/v1/graph/communities/{id}` | Community detail + members |
 | `POST` | `/v1/graph/communities/rebuild` | Rebuild communities (Leiden) |

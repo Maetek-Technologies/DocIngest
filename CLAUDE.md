@@ -211,6 +211,8 @@ ruff check --fix src/  # Auto-fix lint issues
 - **Rebuilding one document**: `POST /v1/documents/{id}/graph/rebuild` (ingest scope) re-queues `build_graph` for a `complete` document. It returns 409 while a build is in progress; one still `building` after 30 minutes counts as stalled and can be rebuilt. `frontend/src/utils/graph.ts` mirrors that limit.
 - **Community detection is on-demand**: Communities are not built per-document. Trigger a tenant-wide rebuild via `POST /v1/graph/communities/rebuild`. The Leiden algorithm runs at multiple resolution levels (`COMMUNITY_RESOLUTIONS`, default `[0.1, 0.5, 1.0]`) producing hierarchical communities, each with a TF-IDF extractive summary embedded via FastEmbed.
 - **Collections**: `entities`, `relationships`, `communities` (all in MongoDB; tenant-scoped).
+- **Entity counts**: show `document_count` (`doc_ids`) and `passage_count` (`chunk_ids`). The stored `mention_count` drifts across rebuilds and isn't shown in the UI. Chunk IDs change on reprocess, so pass a document's chunk IDs to `delete_doc_graph_data`; `_cleanup_graph` in `api/routes/documents.py` does this.
+- **Graph pages** (`/entities`, `/entities/:id`) are wrapped in `components/common/GraphPageGate.tsx`, which handles a missing API key and graph features being off.
 - **spaCy model**: `en_core_web_lg` must be installed in the graph-worker image (`python -m spacy download en_core_web_lg`); the Dockerfile handles this. Locally, install it before running the worker.
 
 ## Environment Variables

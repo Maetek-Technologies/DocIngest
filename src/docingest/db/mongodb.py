@@ -99,6 +99,17 @@ async def list_documents(
     return docs, total
 
 
+async def list_document_refs(
+    db: AsyncIOMotorDatabase, tenant_id: str, doc_ids: list[str]
+) -> list[dict[str, Any]]:
+    """Look up the names (``source_ref``) of several documents, sorted by name."""
+    object_ids = [ObjectId(d) for d in doc_ids if ObjectId.is_valid(d)]
+    cursor = db.documents.find(
+        {"_id": {"$in": object_ids}, "tenant_id": tenant_id}, {"source_ref": 1}
+    ).sort([("source_ref", 1), ("_id", 1)])
+    return await cursor.to_list(length=None)
+
+
 async def delete_document(db: AsyncIOMotorDatabase, doc_id: str, tenant_id: str) -> bool:
     result = await db.documents.delete_one({"_id": ObjectId(doc_id), "tenant_id": tenant_id})
     return result.deleted_count > 0

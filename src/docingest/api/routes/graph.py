@@ -2,6 +2,7 @@
 
 import asyncio
 import time
+from typing import Literal
 
 import structlog
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -17,7 +18,8 @@ from docingest.db.graph_store import (
     list_entities,
     search_communities_by_embedding,
 )
-from docingest.db.mongodb import get_db
+from docingest.db.mongodb import get_db, list_document_refs
+from docingest.models.graph import EntityType
 from docingest.services.community_detection import build_communities
 from docingest.services.embedding import embed_query
 
@@ -35,10 +37,21 @@ class EntityResponse(BaseModel):
     name: str
     entity_type: str
     mention_count: int = 0
+    document_count: int = 0
+    passage_count: int = 0
     doc_ids: list[str] = []
     chunk_ids: list[str] = []
     created_at: str
     updated_at: str
+
+
+class EntityDocument(BaseModel):
+    id: str
+    source_ref: str
+
+
+class EntityDetailResponse(EntityResponse):
+    documents: list[EntityDocument] = []
 
 
 class EntityListResponse(BaseModel):
@@ -111,6 +124,8 @@ def _entity_to_response(doc: dict) -> EntityResponse:
         name=doc["name"],
         entity_type=doc["entity_type"],
         mention_count=doc.get("mention_count", 0),
+        document_count=doc.get("document_count", len(doc.get("doc_ids", []))),
+        passage_count=doc.get("passage_count", len(doc.get("chunk_ids", []))),
         doc_ids=doc.get("doc_ids", []),
         chunk_ids=doc.get("chunk_ids", []),
         created_at=doc["created_at"].isoformat(),
@@ -177,14 +192,18 @@ async def list_entities_route(
     q: str | None = None,
     page: int = Query(1, ge=1),
     per_page: int = Query(50, ge=1, le=200),
+    exclude_type: EntityType | None = None,
+    sort: Literal["name", "documents"] = "name",
+    include_ids: bool = True,
     db: AsyncIOMotorDatabase = Depends(get_db),  # noqa: B008
 ) -> EntityListResponse:
-    """Paginated entity list with optional type filter and name search."""
+    """Paginated entity list with optional type filters, name search and sort order."""
     if not settings.graph_rag_enabled:
         raise HTTPException(status_code=403, detail="Graph RAG is not enabled")
     docs, total = await list_entities(
         db, tenant["tenant_id"], entity_type=entity_type, q=q,
-        page=page, per_page=per_page,
+        page=page, per_page=per_page, exclude_type=exclude_type, sort=sort,
+        include_ids=include_ids,
     )
     log.info(
         "graph_entities_list",
@@ -201,8 +220,8 @@ async def get_entity_detail(
     tenant: ReadScope,
     entity_id: str,
     db: AsyncIOMotorDatabase = Depends(get_db),  # noqa: B008
-) -> EntityResponse:
-    """Entity detail with tenant-scope enforcement."""
+) -> EntityDetailResponse:
+    """Entity detail with the documents that mention it, scoped to the tenant."""
     if not settings.graph_rag_enabled:
         raise HTTPException(status_code=403, detail="Graph RAG is not enabled")
     doc = await get_entity_by_id(db, entity_id, tenant_id=tenant["tenant_id"])
@@ -212,7 +231,14 @@ async def get_entity_detail(
         "graph_entities_detail",
         tenant_id=tenant["tenant_id"], entity_id=entity_id,
     )
-    return _entity_to_response(doc)
+    documents = await list_document_refs(db, tenant["tenant_id"], doc.get("doc_ids", []))
+    return EntityDetailResponse(
+        **_entity_to_response(doc).model_dump(),
+        documents=[
+            EntityDocument(id=str(d["_id"]), source_ref=d.get("source_ref", ""))
+            for d in documents
+        ],
+    )
 
 
 @router.get("/communities")

@@ -2,8 +2,8 @@
 
 **Current milestone:** v1.1 Graph Frontend
 **Last updated:** 2026-12-17
-**In progress:** Web UI fixes from local testing (API key errors, timestamps), in review
-**Next:** Phase 18 (Entity Explorer)
+**In progress:** Phase 18 (Entity Explorer), in review
+**Next:** Phase 19 (Community Browser); look into the low relationship count first
 
 ---
 
@@ -79,7 +79,7 @@ Work shipped directly through PRs, without a GSD phase.
   - [x] Sparse vector ingest + reindex script (#27, merged 2026-12-15)
   - [x] `search_mode` API, RRF fusion, client/CLI/MCP support (#28, merged 2026-12-15)
   - [x] Web UI mode selector + `GET /v1/search/config` (#29, merged 2026-12-17)
-- [ ] **Web UI fixes from local testing** - Report a rejected API key instead of "No documents found", make Test Connection check the key, show remaining timestamps in local time (in review, branch `fix/api-key-errors-and-timestamps`)
+- [x] **Web UI fixes from local testing** - Report a rejected API key instead of "No documents found", make Test Connection check the key, show remaining timestamps in local time (#31, merged 2026-12-17)
 
 Cloud/enterprise tier (metering, SSO/SAML, audit logs, SOC2, HA/K8s) is tracked separately as the paid layer, not part of the OSS core.
 
@@ -125,11 +125,13 @@ Plans:
 **Depends on**: Phase 16
 **Requirements**: ENT-01, ENT-02, ENT-03, ENT-04
 **Success Criteria** (what must be TRUE):
-  1. Navigating to `/entities` shows a paginated table of entities with name, type, mention count, and document count columns
+  1. Navigating to `/entities` shows a paginated table of entities with name, type, document count, and passage count columns, most widely mentioned first with dates hidden by default
   2. User can filter the entity table by entity type using a dropdown that lists all EntityType enum values
   3. User can search entities by name (substring) using a text input; results update server-side as the user types
   4. Clicking an entity opens a detail view listing the documents that mention it, with each document name linking back to `/documents/{id}`
-**Plans**: TBD
+**Plans:** 1/1 plan built, in review (branch `feat/entity-explorer`)
+Plans:
+- [x] 18-01-PLAN.md — Entity list and detail API changes, `/entities` and `/entities/:id` pages
 **UI hint**: yes
 
 ### Phase 19: Community Browser
@@ -178,7 +180,7 @@ Plans:
 | 15. Graph RAG Code Quality & Hardening     | v1.0.1    | 1/1   | Complete    | 2026-04-17 |
 | 16. Graph Frontend APIs                    | v1.1      | 1/1 | Complete    | 2026-04-17 |
 | 17. Document Graph Status                  | v1.1      | 2/2   | Complete    | 2026-12-17 |
-| 18. Entity Explorer                        | v1.1      | 0/TBD | Not started | -          |
+| 18. Entity Explorer                        | v1.1      | 1/1   | In review   | -          |
 | 19. Community Browser                      | v1.1      | 0/TBD | Not started | -          |
 | 20. Graph-Aware Search                     | v1.1      | 0/TBD | Not started | -          |
 | 21. Connector Framework                    | v1.2      | 0/TBD | Not started | -          |
