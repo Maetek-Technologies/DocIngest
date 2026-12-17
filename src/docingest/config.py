@@ -84,6 +84,8 @@ class Settings(BaseSettings):
     spacy_model: str = "en_core_web_lg"
     entity_confidence_threshold: float = 0.7
     max_entities_per_chunk: int = 50
+    # Long enough for AI relationship extraction on large documents.
+    graph_job_timeout_seconds: int = 4 * 60 * 60
 
     # Community detection
     community_resolutions: list[float] = [0.1, 0.5, 1.0]

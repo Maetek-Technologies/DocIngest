@@ -2,8 +2,8 @@
 
 **Current milestone:** v1.1 Graph Frontend
 **Last updated:** 2026-12-17
-**In progress:** Phase 18 (Entity Explorer), in review
-**Next:** Phase 19 (Community Browser); look into the low relationship count first
+**In progress:** AI relationship extraction (outside numbered phases), in review
+**Next:** Phase 19 (Community Browser)
 
 ---
 
@@ -13,7 +13,7 @@
 - ✅ **v1.0.1 Graph RAG Extension** — Phases 8-15 (shipped 2026-04-17)
 - 🚧 **v1.1 Graph Frontend** — Phases 16-20
 - 📋 **v1.2 Product Completeness** — Phases 21+ (proposed; from 2026-06-30 market/product evaluation)
-- 🚧 **Delivered outside numbered phases** — OSS launch, organizations, billing, hybrid search (see below)
+- 🚧 **Delivered outside numbered phases** — OSS launch, organizations, billing, hybrid search, AI relationship extraction (see below)
 
 ---
 
@@ -57,7 +57,7 @@ Full detail: [milestones/v1.0.1-ROADMAP.md](milestones/v1.0.1-ROADMAP.md)
 
 - [x] **Phase 16: Graph Frontend APIs** - New backend endpoints for entity list/filter/search/detail, community list/detail, and graph-aware search (completed 2026-04-17)
 - [x] **Phase 17: Document Graph Status** - Surface per-document graph build metadata (status badge, entity/relationship counts, last-built timestamp) in document list and detail views, with per-document rebuild (#30, completed 2026-12-17)
-- [ ] **Phase 18: Entity Explorer** - New /entities page with paginated table, type filter, name search, and entity detail panel
+- [x] **Phase 18: Entity Explorer** - New /entities page with paginated table, type filter, name search, and entity detail panel (#32, completed 2026-12-17)
 - [ ] **Phase 19: Community Browser** - New /communities page with hierarchical view, community detail panel, and rebuild action
 - [ ] **Phase 20: Graph-Aware Search** - Extend search page with community context toggle that surfaces top matching communities above chunk results
 
@@ -80,6 +80,7 @@ Work shipped directly through PRs, without a GSD phase.
   - [x] `search_mode` API, RRF fusion, client/CLI/MCP support (#28, merged 2026-12-15)
   - [x] Web UI mode selector + `GET /v1/search/config` (#29, merged 2026-12-17)
 - [x] **Web UI fixes from local testing** - Report a rejected API key instead of "No documents found", make Test Connection check the key, show remaining timestamps in local time (#31, merged 2026-12-17)
+- [ ] **AI relationship extraction** - spaCy's verb-based relationships found 5 links in 300 passages. Adds same-sentence co-occurrence links as the default, and an optional AI model on any OpenAI-compatible server (vLLM, Ollama, OpenRouter) chosen on a new admin Graph Settings page with a model list loaded from the server (branch `feat/llm-relationships`, in review)
 
 Cloud/enterprise tier (metering, SSO/SAML, audit logs, SOC2, HA/K8s) is tracked separately as the paid layer, not part of the OSS core.
 
@@ -129,7 +130,7 @@ Plans:
   2. User can filter the entity table by entity type using a dropdown that lists all EntityType enum values
   3. User can search entities by name (substring) using a text input; results update server-side as the user types
   4. Clicking an entity opens a detail view listing the documents that mention it, with each document name linking back to `/documents/{id}`
-**Plans:** 1/1 plan built, in review (branch `feat/entity-explorer`)
+**Plans:** 1/1 plan complete (#32)
 Plans:
 - [x] 18-01-PLAN.md — Entity list and detail API changes, `/entities` and `/entities/:id` pages
 **UI hint**: yes
@@ -180,7 +181,7 @@ Plans:
 | 15. Graph RAG Code Quality & Hardening     | v1.0.1    | 1/1   | Complete    | 2026-04-17 |
 | 16. Graph Frontend APIs                    | v1.1      | 1/1 | Complete    | 2026-04-17 |
 | 17. Document Graph Status                  | v1.1      | 2/2   | Complete    | 2026-12-17 |
-| 18. Entity Explorer                        | v1.1      | 1/1   | In review   | -          |
+| 18. Entity Explorer                        | v1.1      | 1/1   | Complete    | 2026-12-17 |
 | 19. Community Browser                      | v1.1      | 0/TBD | Not started | -          |
 | 20. Graph-Aware Search                     | v1.1      | 0/TBD | Not started | -          |
 | 21. Connector Framework                    | v1.2      | 0/TBD | Not started | -          |
@@ -192,3 +193,4 @@ Plans:
 | Stage 2: Metering & billing                | #22-#26   | Complete    | 2026-07-04 |
 | Hybrid search: ingest + API                | #27-#28   | Complete    | 2026-12-15 |
 | Hybrid search: web UI                      | #29       | Complete    | 2026-12-17 |
+| AI relationship extraction                 | -         | In review   | -          |

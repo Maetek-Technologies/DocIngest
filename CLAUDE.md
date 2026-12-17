@@ -71,7 +71,8 @@ src/docingest/
 │   ├── chunking.py       # Two-pass chunker (structural + semantic)
 │   ├── conversion.py     # Docling wrapper, metadata extraction
 │   ├── embedding.py      # FastEmbed wrapper
-│   ├── entity_extraction.py    # spaCy NER + SVO relationships, fuzzy dedup
+│   ├── entity_extraction.py    # spaCy NER + co-occurrence/SVO relationships, fuzzy dedup
+│   ├── relationship_llm.py     # Optional AI relationship extraction (OpenAI-compatible)
 │   ├── community_detection.py  # Leiden over entity graph + TF-IDF summaries
 │   ├── rate_limiter.py   # Redis token-bucket rate limiter
 │   └── reranker.py       # Cross-encoder search reranking
@@ -202,7 +203,7 @@ ruff check --fix src/  # Auto-fix lint issues
 ### ARQ Workers
 - Converter worker: queue `arq:queue:convert`, max 4 concurrent jobs, 10-min timeout, 3 retries
 - Chunker worker: queue `arq:queue:chunk`, max 8 concurrent jobs, 5-min timeout, 3 retries
-- Graph builder worker: queue `arq:queue:graph`, max 4 concurrent jobs, 10-min timeout, 2 retries (30s delay). Stages: fetch chunks → spaCy NER per chunk → resolve/dedupe entities → upsert entities → extract SVO relationships → upsert relationships. Each stage sets `error_type` / `error_stage` on the document `graph_status` field on failure.
+- Graph builder worker: queue `arq:queue:graph`, max 4 concurrent jobs, `GRAPH_JOB_TIMEOUT_SECONDS` timeout (default 4 h, because AI relationship extraction is slow), 2 retries (30s delay). Stages: fetch chunks → spaCy NER per chunk → resolve/dedupe entities → upsert entities → extract relationships (AI model if configured, else co-occurrence + SVO) → upsert relationships. While the AI model runs, the worker touches the document's `updated_at` every 60 s so the 30-minute stall check doesn't fire. Each stage sets `error_type` / `error_stage` on the document `graph_status` field on failure.
 - Workers are started with: `arq docingest.workers.<module>.WorkerSettings`
 
 ### Graph RAG (optional feature)
@@ -212,6 +213,7 @@ ruff check --fix src/  # Auto-fix lint issues
 - **Community detection is on-demand**: Communities are not built per-document. Trigger a tenant-wide rebuild via `POST /v1/graph/communities/rebuild`. The Leiden algorithm runs at multiple resolution levels (`COMMUNITY_RESOLUTIONS`, default `[0.1, 0.5, 1.0]`) producing hierarchical communities, each with a TF-IDF extractive summary embedded via FastEmbed.
 - **Collections**: `entities`, `relationships`, `communities` (all in MongoDB; tenant-scoped).
 - **Entity counts**: show `document_count` (`doc_ids`) and `passage_count` (`chunk_ids`). The stored `mention_count` drifts across rebuilds and isn't shown in the UI. Chunk IDs change on reprocess, so pass a document's chunk IDs to `delete_doc_graph_data`; `_cleanup_graph` in `api/routes/documents.py` does this.
+- **Relationship extraction**: Without an AI model, relationships are same-sentence co-occurrence (`"co-occurs with"`, dates excluded, at most 8 entities per sentence) plus spaCy SVO triples. Admins can point extraction at any OpenAI-compatible server (vLLM, Ollama, OpenRouter) on the **Graph Settings** page (`/admin/graph`, routes in `api/routes/graph_settings.py`, logic in `services/relationship_llm.py`). Settings live in the `app_settings` collection (`_id: "relationship_extraction"`), not env vars. The API key is write-only: responses only carry `api_key_set`, and a saved key is dropped when the server address changes and is never sent to a different server when listing models. Model answers go through `validate()` (known entity names only, evidence must appear in the passage); a passage whose model call fails falls back to co-occurrence + SVO. `thinking` maps to `chat_template_kwargs.enable_thinking` (vLLM/Ollama) or `reasoning.enabled` (OpenRouter).
 - **Graph pages** (`/entities`, `/entities/:id`) are wrapped in `components/common/GraphPageGate.tsx`, which handles a missing API key and graph features being off.
 - **spaCy model**: `en_core_web_lg` must be installed in the graph-worker image (`python -m spacy download en_core_web_lg`); the Dockerfile handles this. Locally, install it before running the worker.
 
@@ -231,6 +233,7 @@ See `.env.example` for the full list. Key variables:
 - `HYBRID_SEARCH_ENABLED` — Index BM25 sparse vectors alongside dense ones (default `false`)
 - `SPARSE_MODEL`, `HYBRID_ALPHA`, `HYBRID_RRF_K` — Sparse model (default `Qdrant/bm25`) and dense/sparse fusion tuning
 - `GRAPH_RAG_ENABLED` — Master switch for entity extraction, relationships, and community detection (default `false`)
+- `GRAPH_JOB_TIMEOUT_SECONDS` — Graph worker job timeout (default `14400`, 4 h)
 - `SPACY_MODEL` — spaCy model name (default `en_core_web_lg`)
 - `ENTITY_CONFIDENCE_THRESHOLD`, `MAX_ENTITIES_PER_CHUNK` — Entity extraction tuning
 - `COMMUNITY_RESOLUTIONS`, `COMMUNITY_MAX_CHUNKS`, `COMMUNITY_MAX_SUMMARY_SENTENCES` — Leiden + summary tuning

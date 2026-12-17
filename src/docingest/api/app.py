@@ -14,6 +14,7 @@ from docingest.api.routes import (
     config,
     documents,
     graph,
+    graph_settings,
     health,
     organizations,
     plans,
@@ -101,3 +102,4 @@ app.include_router(auth.router, prefix="/v1", tags=["auth"])
 app.include_router(organizations.router, prefix="/v1", tags=["organizations"])
 app.include_router(admin.router, prefix="/v1", tags=["admin"])
 app.include_router(graph.router, prefix="/v1", tags=["graph"])
+app.include_router(graph_settings.router, prefix="/v1", tags=["admin"])

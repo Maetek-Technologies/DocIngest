@@ -12,6 +12,7 @@ const titleMap: Record<string, string> = {
   "/admin/users": "User Management",
   "/admin/logs": "Application Logs",
   "/admin/api-keys": "API Key Management",
+  "/admin/graph": "Graph Settings",
 };
 
 export default function AppShell() {
