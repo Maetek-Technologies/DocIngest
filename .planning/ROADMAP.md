@@ -1,7 +1,9 @@
 # Roadmap: DocIngest
 
 **Current milestone:** v1.1 Graph Frontend
-**Last updated:** 2026-04-17
+**Last updated:** 2026-12-17
+**In progress:** Hybrid search web UI (in review)
+**Next:** Phase 17 (Document Graph Status)
 
 ---
 
@@ -11,6 +13,7 @@
 - ✅ **v1.0.1 Graph RAG Extension** — Phases 8-15 (shipped 2026-04-17)
 - 🚧 **v1.1 Graph Frontend** — Phases 16-20
 - 📋 **v1.2 Product Completeness** — Phases 21+ (proposed; from 2026-06-30 market/product evaluation)
+- 🚧 **Delivered outside numbered phases** — OSS launch, organizations, billing, hybrid search (see below)
 
 ---
 
@@ -64,6 +67,18 @@ Driven by the 2026-06-30 market/product evaluation (Outline → DocIngest → "M
 
 - [ ] **Phase 21: Connector Framework** - Pluggable source connectors (S3, Web Crawl, Google Drive) feeding the existing ingest pipeline with incremental sync + deletion propagation — see [21-connector-framework/21-CONTEXT.md](phases/21-connector-framework/21-CONTEXT.md)
 - [ ] _Proposed:_ Sub-5-min quickstart (slim/CPU image) · OCR / scanned PDFs · retrieval eval harness + published benchmark · LangChain/LlamaIndex retriever adapter + Python/TS SDK
+
+### Delivered outside numbered phases
+
+Work shipped directly through PRs, without a GSD phase.
+
+- [x] **OSS launch readiness** - CI, cross-encoder reranker, Helm chart, image publishing, docs site, benchmark harness, MCP server + CLI + Python client, opt-in telemetry (#7-#17, merged 2026-07-04)
+- [x] **Stage 1: Organizations & self-serve auth** - Org/membership model, signup, org-aware JWTs, org-scoped API keys + scopes, org management endpoints (#18-#21, merged 2026-07-04)
+- [x] **Stage 2: Metering & billing** - Usage metering, plans, quota enforcement, Stripe Checkout/portal/webhooks, billing dashboard (#22-#26, merged 2026-07-04)
+- [ ] **Hybrid search (BM25 + vector)** - Proposed in [docs/new-features.md](../docs/new-features.md)
+  - [x] Sparse vector ingest + reindex script (#27, merged 2026-12-15)
+  - [x] `search_mode` API, RRF fusion, client/CLI/MCP support (#28, merged 2026-12-15)
+  - [ ] Web UI mode selector + `GET /v1/search/config` (in review, branch `feat/hybrid-search-ui`)
 
 Cloud/enterprise tier (metering, SSO/SAML, audit logs, SOC2, HA/K8s) is tracked separately as the paid layer, not part of the OSS core.
 
@@ -161,3 +176,12 @@ Plans:
 | 18. Entity Explorer                        | v1.1      | 0/TBD | Not started | -          |
 | 19. Community Browser                      | v1.1      | 0/TBD | Not started | -          |
 | 20. Graph-Aware Search                     | v1.1      | 0/TBD | Not started | -          |
+| 21. Connector Framework                    | v1.2      | 0/TBD | Not started | -          |
+
+| Outside numbered phases                    | PRs       | Status      | Completed  |
+|--------------------------------------------|-----------|-------------|------------|
+| OSS launch readiness                       | #7-#17    | Complete    | 2026-07-04 |
+| Stage 1: Organizations & self-serve auth   | #18-#21   | Complete    | 2026-07-04 |
+| Stage 2: Metering & billing                | #22-#26   | Complete    | 2026-07-04 |
+| Hybrid search: ingest + API                | #27-#28   | Complete    | 2026-12-15 |
+| Hybrid search: web UI                      | -         | In review   | -          |
