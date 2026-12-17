@@ -122,6 +122,7 @@ DocIngest uses two auth mechanisms: **API keys** (`X-API-Key` header) for docume
 | `DELETE` | `/v1/documents/{id}` | Delete document and chunks |
 | `POST` | `/v1/documents/{id}/reprocess` | Re-convert and re-chunk |
 | `POST` | `/v1/search` | Vector, BM25 or hybrid search (`search_mode`) + reranking |
+| `GET` | `/v1/search/config` | Whether hybrid search is enabled, and the default `hybrid_alpha` |
 | `GET` | `/v1/health` | Health check (no auth) |
 
 **Graph RAG** (API key; requires `GRAPH_RAG_ENABLED=true`, else `403`)

@@ -2,10 +2,10 @@
 gsd_state_version: 1.0
 milestone: v1.1
 milestone_name: Graph Frontend
-status: verifying
-stopped_at: Completed 16-01-PLAN.md
-last_updated: "2026-04-17T19:00:24.582Z"
-last_activity: 2026-04-17
+status: in_progress
+stopped_at: Hybrid search web UI in review
+last_updated: "2026-12-17T00:00:00.000Z"
+last_activity: 2026-12-17
 progress:
   total_phases: 5
   completed_phases: 1
@@ -20,25 +20,25 @@ progress:
 See: .planning/PROJECT.md (updated 2026-04-17)
 
 **Core value:** Documents go in, searchable vectorized chunks come out — reliably and tenant-isolated.
-**Current focus:** Phase 16 — graph-frontend-apis
+**Current focus:** Hybrid search web UI (in review), then Phase 17 — document-graph-status
 
 ## Current Position
 
 Phase: 17
 Plan: Not started
-Status: Phase complete — ready for verification
-Last activity: 2026-04-17
+Status: Context gathered, not planned. Phase 16 complete.
+Last activity: 2026-12-17 — hybrid search web UI (work outside numbered phases is listed in ROADMAP.md)
 
-Progress: [----------] 0/5 phases complete
+Progress: [##--------] 1/5 phases complete
 
 ## Performance Metrics
 
 | Metric | Value |
 |--------|-------|
 | Phases total (v1.1) | 5 |
-| Phases complete | 0 |
+| Phases complete | 1 |
 | Plans total | TBD |
-| Plans complete | 0 |
+| Plans complete | 1 |
 | Requirements mapped | 17/17 |
 | Phase 16 P01 | 9 | 3 tasks | 4 files |
 
@@ -66,6 +66,6 @@ None.
 
 ## Session Continuity
 
-Last session: 2026-04-17T19:00:24.573Z
-Stopped at: Completed 16-01-PLAN.md
-Resume with: `/gsd:plan-phase 16` to plan the backend APIs phase.
+Last session: 2026-12-17
+Stopped at: Hybrid search web UI in review (branch `feat/hybrid-search-ui`)
+Resume with: `/gsd:plan-phase 17` to plan the document graph status phase.

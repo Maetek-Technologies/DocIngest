@@ -10,20 +10,38 @@ import {
   HStack,
   Input,
   Select,
+  Slider,
+  SliderFilledTrack,
+  SliderThumb,
+  SliderTrack,
+  Text,
   VStack,
 } from "@chakra-ui/react";
-import type { SearchRequest } from "../../api/types";
+import type { SearchConfig, SearchMode, SearchRequest } from "../../api/types";
 
 interface SearchFormProps {
   onSearch: (request: SearchRequest) => void;
   isLoading: boolean;
+  /** Undefined while loading or unavailable: the mode selector stays hidden. */
+  config?: SearchConfig;
 }
 
-export default function SearchForm({ onSearch, isLoading }: SearchFormProps) {
+export default function SearchForm({
+  onSearch,
+  isLoading,
+  config,
+}: SearchFormProps) {
   const [query, setQuery] = useState("");
   const [limit, setLimit] = useState(10);
   const [contentType, setContentType] = useState("");
   const [rerank, setRerank] = useState(true);
+  const [mode, setMode] = useState<SearchMode>("vector");
+  // null until the user moves the slider, so the server default applies.
+  const [alphaOverride, setAlphaOverride] = useState<number | null>(null);
+
+  const hybridEnabled = config?.hybrid_enabled ?? false;
+  const alpha = alphaOverride ?? config?.hybrid_alpha ?? 0.7;
+  const vectorPercent = Math.round(alpha * 100);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -35,6 +53,10 @@ export default function SearchForm({ onSearch, isLoading }: SearchFormProps) {
     };
     if (contentType) {
       request.filters = { content_type: [contentType] };
+    }
+    if (hybridEnabled) {
+      request.search_mode = mode;
+      if (mode === "hybrid") request.hybrid_alpha = alpha;
     }
     onSearch(request);
   };
@@ -53,6 +75,20 @@ export default function SearchForm({ onSearch, isLoading }: SearchFormProps) {
               />
             </FormControl>
             <HStack spacing={4}>
+              {hybridEnabled && (
+                <FormControl w="160px">
+                  <FormLabel className="text-xs">Search Mode</FormLabel>
+                  <Select
+                    size="sm"
+                    value={mode}
+                    onChange={(e) => setMode(e.target.value as SearchMode)}
+                  >
+                    <option value="vector">Vector</option>
+                    <option value="bm25">Keyword (BM25)</option>
+                    <option value="hybrid">Hybrid</option>
+                  </Select>
+                </FormControl>
+              )}
               <FormControl w="120px">
                 <FormLabel className="text-xs">Limit</FormLabel>
                 <Select
@@ -91,6 +127,31 @@ export default function SearchForm({ onSearch, isLoading }: SearchFormProps) {
                 </Checkbox>
               </Box>
             </HStack>
+            {hybridEnabled && mode === "hybrid" && (
+              <Box maxW="400px">
+                <HStack justify="space-between" className="text-xs">
+                  <Text>Keyword {100 - vectorPercent}%</Text>
+                  <Text>Vector {vectorPercent}%</Text>
+                </HStack>
+                {/* The thumb is inset so it stays inside the track at 0 and 1. */}
+                <Box px={2}>
+                  <Slider
+                    aria-label="Hybrid weighting, from keyword to vector"
+                    aria-valuetext={`${vectorPercent}% vector`}
+                    min={0}
+                    max={1}
+                    step={0.05}
+                    value={alpha}
+                    onChange={setAlphaOverride}
+                  >
+                    <SliderTrack>
+                      <SliderFilledTrack />
+                    </SliderTrack>
+                    <SliderThumb />
+                  </Slider>
+                </Box>
+              </Box>
+            )}
             <Button
               type="submit"
               colorScheme="blue"
