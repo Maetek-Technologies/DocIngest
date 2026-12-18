@@ -3,6 +3,8 @@
 Community routes: list (sort, min_entities, parent_id), detail (parent/children refs),
 POST /communities/rebuild (202, runs on the graph worker) and GET
 /communities/rebuild/status (state, last rebuild, stale-document count, can_rebuild).
+POST /search ranks communities; filter_matches applies the Search page rules (size, minimum
+score, no nesting) and member_limit adds member previews.
 """
 
 import asyncio
@@ -33,7 +35,7 @@ from docingest.db.graph_store import (
     get_entity_by_id,
     list_communities,
     list_entities,
-    search_communities_by_embedding,
+    search_community_matches,
 )
 from docingest.db.mongodb import get_db, list_document_refs
 from docingest.db.redis import get_redis_pool
@@ -140,9 +142,24 @@ class CommunityListResponse(BaseModel):
     per_page: int
 
 
+# 2-entity communities are hidden, as on the Communities page (Phase 19 D-03)
+GRAPH_SEARCH_MIN_ENTITIES = 3
+
+
 class GraphSearchRequest(BaseModel):
     query: str
     limit: int = Field(default=5, ge=1, le=20)
+    filter_matches: bool = False
+    member_limit: int = Field(default=0, ge=0, le=20)
+    min_score: float | None = Field(default=None, ge=-1.0, le=1.0)
+
+
+class CommunityMember(BaseModel):
+    id: str
+    name: str
+    entity_type: str
+    document_count: int
+    passage_count: int
 
 
 class CommunityMatch(BaseModel):
@@ -152,12 +169,15 @@ class CommunityMatch(BaseModel):
     level: int
     score: float
     entity_ids: list[str] = []
+    entity_count: int = 0
+    members: list[CommunityMember] = []
 
 
 class GraphSearchResponse(BaseModel):
     results: list[CommunityMatch]
     query_tokens: int
     search_time_ms: int
+    total_communities: int = 0
 
 
 # --- Mapper Helpers ---
@@ -431,9 +451,55 @@ async def graph_search(
     start = time.monotonic()
     loop = asyncio.get_running_loop()
     query_vector, token_count = await loop.run_in_executor(None, embed_query, request.query)
-    scored_matches = await search_communities_by_embedding(
-        db, tenant["tenant_id"], query_vector, limit=request.limit,
+    tenant_id = tenant["tenant_id"]
+    min_score = (
+        request.min_score
+        if request.min_score is not None
+        else (settings.graph_search_min_score if request.filter_matches else None)
     )
+    scored_matches, total = await search_community_matches(
+        db,
+        tenant_id,
+        query_vector,
+        limit=request.limit,
+        min_entities=GRAPH_SEARCH_MIN_ENTITIES if request.filter_matches else 0,
+        min_score=min_score,
+        exclude_nested=request.filter_matches,
+    )
+
+    entity_index: dict[str, dict] = {}
+    if request.member_limit > 0 and scored_matches:
+        all_ids = list(
+            dict.fromkeys(str(e) for _, comm in scored_matches for e in comm.get("entity_ids", []))
+        )
+        entity_index = {
+            str(doc["_id"]): doc for doc in await get_entities_by_ids(db, tenant_id, all_ids)
+        }
+
+    def _members(comm: dict) -> list[CommunityMember]:
+        if not entity_index:
+            return []
+        docs = [
+            entity_index[str(e)] for e in comm.get("entity_ids", []) if str(e) in entity_index
+        ]
+        docs.sort(
+            key=lambda d: (
+                -len(d.get("doc_ids", [])),
+                -len(d.get("chunk_ids", [])),
+                d.get("name", "").casefold(),
+            )
+        )
+        return [
+            CommunityMember(
+                id=str(d["_id"]),
+                name=d.get("name", ""),
+                entity_type=str(d.get("entity_type", "")),
+                document_count=len(d.get("doc_ids", [])),
+                passage_count=len(d.get("chunk_ids", [])),
+            )
+            for d in docs[: request.member_limit]
+        ]
+
     elapsed_ms = int((time.monotonic() - start) * 1000)
     results = [
         CommunityMatch(
@@ -443,6 +509,8 @@ async def graph_search(
             level=comm["level"],
             score=round(score, 4),
             entity_ids=[str(eid) for eid in comm.get("entity_ids", [])],
+            entity_count=len(comm.get("entity_ids", [])),
+            members=_members(comm),
         )
         for score, comm in scored_matches
     ]
@@ -450,7 +518,12 @@ async def graph_search(
         "graph_search_complete",
         tenant_id=tenant["tenant_id"], result_count=len(results),
         search_time_ms=elapsed_ms,
+        filter_matches=request.filter_matches,
+        total_communities=total,
     )
     return GraphSearchResponse(
-        results=results, query_tokens=token_count, search_time_ms=elapsed_ms,
+        results=results,
+        query_tokens=token_count,
+        search_time_ms=elapsed_ms,
+        total_communities=total,
     )

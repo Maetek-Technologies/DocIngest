@@ -55,6 +55,21 @@ def test_search_sends_hybrid_options_only_when_set():
         "hybrid_alpha": 0.25,
     }
 
+def test_graph_search_sends_context_options_only_when_set():
+    bodies = []
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        bodies.append(json.loads(req.content))
+        return httpx.Response(200, json={"results": []})
+
+    with make_client(handler) as c:
+        c.graph_search("q")
+        c.graph_search("q", limit=3, filter_matches=True, member_limit=8)
+
+    assert bodies[0] == {"query": "q", "limit": 5}
+    assert bodies[1] == {"query": "q", "limit": 3, "filter_matches": True, "member_limit": 8}
+
+
 def test_ingest_url_sends_body_and_force_param():
     seen = {}
 

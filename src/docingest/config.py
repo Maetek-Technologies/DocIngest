@@ -91,6 +91,9 @@ class Settings(BaseSettings):
     community_resolutions: list[float] = [0.1, 0.5, 1.0]
     community_max_chunks: int = 50
     community_max_summary_sentences: int = 5
+    # Lowest cosine similarity for a community match on the Search page (filter_matches).
+    # Tuned on bge-small-en-v1.5 community summaries; see Phase 20 plan 01 summary.
+    graph_search_min_score: float = 0.61
 
 
 settings = Settings()

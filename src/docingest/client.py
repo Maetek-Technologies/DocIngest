@@ -117,8 +117,24 @@ class DocIngestClient:
             body["hybrid_alpha"] = hybrid_alpha
         return self._request("POST", "/v1/search", json=body)
 
-    def graph_search(self, query: str, *, limit: int = 5) -> dict:
-        return self._request("POST", "/v1/graph/search", json={"query": query, "limit": limit})
+    def graph_search(
+        self,
+        query: str,
+        *,
+        limit: int = 5,
+        filter_matches: bool = False,
+        member_limit: int = 0,
+    ) -> dict:
+        """Rank communities against the query.
+
+        ``filter_matches`` applies the Search page rules; ``member_limit`` adds member previews.
+        """
+        body: dict = {"query": query, "limit": limit}
+        if filter_matches:
+            body["filter_matches"] = True
+        if member_limit > 0:
+            body["member_limit"] = member_limit
+        return self._request("POST", "/v1/graph/search", json=body)
 
     # --- health ----------------------------------------------------------
     def health(self) -> dict:
