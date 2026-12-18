@@ -60,4 +60,4 @@
 **Phases:** 16-20 (Graph Frontend APIs, Document Graph Status, Entity Explorer, Community Browser, Graph-Aware Search), plus the work listed under "Delivered outside numbered phases" in ROADMAP.md
 **PRs:** #12-#38
 **Release:** 1.1.0 — see [CHANGELOG.md](../CHANGELOG.md). The version now comes from `pyproject.toml` and is shown in the web UI sidebar and `GET /v1/config`.
-**Status:** ✅ Shipped 2026-12-18 — PR #39, tag `v1.1.0`, GitHub release https://github.com/Maetek-Technologies/DocIngest/releases/tag/v1.1.0, images pushed to `ghcr.io/maetek-technologies` (packages are private until their visibility is set to public in the org's package settings).
+**Status:** ✅ Shipped 2026-12-18 — PR #39, tag `v1.1.0`, GitHub release https://github.com/Maetek-Technologies/DocIngest/releases/tag/v1.1.0, public images on `ghcr.io/maetek-technologies` (made public 2026-12-18 after enabling public packages in the org settings).

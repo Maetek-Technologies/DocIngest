@@ -68,4 +68,4 @@ None.
 
 Last session: 2026-12-18
 Stopped at: release 1.1.0 published (#39, tag v1.1.0); v1.1 milestone shipped; GRAPH_SEARCH_MIN_SCORE is 0.61
-Resume with: make the five `docingest-*` GHCR packages public (org package settings) so the Helm chart and docs can pull them; then, when release 1.2 work starts, `/gsd:discuss-phase 21` (Cleaner Entity Extraction). Phase 22 is the Connector Framework (renumbered from 21 on 2026-12-18). Local graphs were rebuilt with Qwen on 2026-12-17 (11,726 relationships; 4,012 of 5,498 entities linked) and communities rebuilt (2,161); on 2026-12-18 communities rebuilt with the Phase 19 build (2,149).
+Resume with: when release 1.2 work starts, `/gsd:discuss-phase 21` (Cleaner Entity Extraction). Phase 22 is the Connector Framework (renumbered from 21 on 2026-12-18). Local graphs were rebuilt with Qwen on 2026-12-17 (11,726 relationships; 4,012 of 5,498 entities linked) and communities rebuilt (2,161); on 2026-12-18 communities rebuilt with the Phase 19 build (2,149).
