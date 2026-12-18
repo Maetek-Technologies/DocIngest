@@ -43,10 +43,10 @@ New page / view for browsing entities extracted across a tenant.
 
 List, inspect, and rebuild communities from the frontend.
 
-- [x] **COMM-UI-01** — Community list page (`/communities`) with paginated table: title, resolution_level, size (entity_count), summary preview — Phase: 19 — Status: In review
-- [x] **COMM-UI-02** — Hierarchical view — expand parent communities to show child communities at finer resolutions — Phase: 19 — Status: In review
-- [x] **COMM-UI-03** — Community detail panel shows full summary, member entities (linked), resolution level — Phase: 19 — Status: In review
-- [x] **COMM-UI-04** — Rebuild action — button triggers `POST /v1/graph/communities/rebuild` with loading state; shows toast on success with stats; shows last-rebuild timestamp — Phase: 19 — Status: In review
+- [x] **COMM-UI-01** — Community list page (`/communities`) with paginated table: title, resolution_level, size (entity_count), summary preview — Phase: 19 — Status: Complete
+- [x] **COMM-UI-02** — Hierarchical view — expand parent communities to show child communities at finer resolutions — Phase: 19 — Status: Complete
+- [x] **COMM-UI-03** — Community detail panel shows full summary, member entities (linked), resolution level — Phase: 19 — Status: Complete
+- [x] **COMM-UI-04** — Rebuild action — button triggers `POST /v1/graph/communities/rebuild` with loading state; shows toast on success with stats; shows last-rebuild timestamp — Phase: 19 — Status: Complete
 - [x] **COMM-UI-05** — Backend API endpoints for list/detail — new `/v1/graph/communities` GET endpoints backing the UI — Phase: 16 — Status: Pending
 
 ## Graph-Aware Search (Category: SEARCH-G)
@@ -84,10 +84,10 @@ Extend the existing search page to optionally surface community summaries alongs
 | ENT-03 | Phase 18 | Complete |
 | ENT-04 | Phase 18 | Complete |
 | ENT-05 | Phase 16 | Complete |
-| COMM-UI-01 | Phase 19 | In review |
-| COMM-UI-02 | Phase 19 | In review |
-| COMM-UI-03 | Phase 19 | In review |
-| COMM-UI-04 | Phase 19 | In review |
+| COMM-UI-01 | Phase 19 | Complete |
+| COMM-UI-02 | Phase 19 | Complete |
+| COMM-UI-03 | Phase 19 | Complete |
+| COMM-UI-04 | Phase 19 | Complete |
 | COMM-UI-05 | Phase 16 | Complete |
 | SEARCH-G-01 | Phase 20 | Pending |
 | SEARCH-G-02 | Phase 20 | Pending |
