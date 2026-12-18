@@ -146,7 +146,12 @@ Plans:
   2. User can expand a parent community row to reveal child communities at finer resolution levels (hierarchical nesting)
   3. Clicking a community opens a detail panel showing the full summary, resolution level, and a list of member entities with links to their entity detail
   4. A "Rebuild communities" button triggers `POST /v1/graph/communities/rebuild`; the UI shows a loading state during the request and a success toast with rebuild stats when complete; the last-rebuild timestamp is displayed
-**Plans**: TBD
+**Plans:** 4 plans
+Plans:
+- [ ] 19-01-PLAN.md — Clean community titles and summaries; build-scoped storage so a rebuild replaces the old set
+- [ ] 19-02-PLAN.md — Background rebuild job, status endpoint, list sort/size filter/children, detail parent and children
+- [ ] 19-03-PLAN.md — `/communities` and `/communities/:id` pages with the rebuild control
+- [ ] 19-04-PLAN.md — Docs, roadmap and live check with the user
 **UI hint**: yes
 
 ### Phase 20: Graph-Aware Search

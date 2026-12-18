@@ -67,5 +67,5 @@ None.
 ## Session Continuity
 
 Last session: 2026-12-18
-Stopped at: AI relationship extraction merged (#33)
-Resume with: merge the rebuild-all-graphs PR, then `/gsd:discuss-phase 19`. Local graphs were rebuilt with Qwen on 2026-12-17 (11,726 relationships; 4,012 of 5,498 entities linked) and communities rebuilt (2,161).
+Stopped at: Phase 19 context gathered (`.planning/phases/19-community-browser/19-CONTEXT.md`); rebuild all graphs merged (#35)
+Resume with: `/gsd:plan-phase 19`. Local graphs were rebuilt with Qwen on 2026-12-17 (11,726 relationships; 4,012 of 5,498 entities linked) and communities rebuilt (2,161).
