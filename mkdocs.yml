@@ -1,8 +1,8 @@
 site_name: DocIngest
 site_description: The open-source ingestion backend for RAG
-site_url: https://tdfleming.github.io/DocIngest/
-repo_url: https://github.com/tdfleming/DocIngest
-repo_name: tdfleming/DocIngest
+site_url: https://maetek-technologies.github.io/DocIngest/
+repo_url: https://github.com/Maetek-Technologies/DocIngest
+repo_name: Maetek-Technologies/DocIngest
 edit_uri: edit/master/docs-site/
 
 docs_dir: docs-site
@@ -49,6 +49,7 @@ markdown_extensions:
 
 nav:
   - Home: index.md
+  - Release notes: release-notes.md
   - Getting Started: getting-started.md
   - Configuration: configuration.md
   - Organizations: organizations.md

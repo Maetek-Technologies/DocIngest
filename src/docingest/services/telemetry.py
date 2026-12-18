@@ -19,23 +19,16 @@ from __future__ import annotations
 import platform
 import sys
 import uuid
-from importlib.metadata import PackageNotFoundError
-from importlib.metadata import version as _pkg_version
 from typing import Any
 
 import httpx
 import structlog
 
+from docingest.version import get_version
+
 log = structlog.get_logger()
 
 INSTANCE_DOC_ID = "telemetry-instance"
-
-
-def get_version() -> str:
-    try:
-        return _pkg_version("docingest")
-    except PackageNotFoundError:
-        return "unknown"
 
 
 def bucket_count(n: int) -> str:

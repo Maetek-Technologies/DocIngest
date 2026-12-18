@@ -115,6 +115,8 @@ export interface RebuildAllGraphsResponse {
 // App config
 export interface AppConfig {
   graph_rag_enabled: boolean;
+  /** Server version, e.g. "1.1.0" ("unknown" if the package metadata is missing). */
+  version: string;
 }
 
 // Search

@@ -17,7 +17,7 @@ affect the application.
 {
   "event": "heartbeat",
   "instance_id": "a3f9c1…",        // random, generated once; not tied to anything
-  "version": "0.1.0",
+  "version": "1.1.0",
   "os": "Linux",
   "python": "3.12",
   "documents": "10-99",             // coarse bucket, never an exact count

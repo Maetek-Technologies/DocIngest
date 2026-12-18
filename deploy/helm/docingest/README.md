@@ -1,6 +1,6 @@
 # DocIngest Helm Chart
 
-Kubernetes-agnostic Helm chart for [DocIngest](https://github.com/tdfleming/DocIngest) —
+Kubernetes-agnostic Helm chart for [DocIngest](https://github.com/Maetek-Technologies/DocIngest) —
 the multi-tenant document ingestion engine (API, workers, frontend) plus optional
 bundled datastores.
 
@@ -65,11 +65,12 @@ helm install docingest ./deploy/helm/docingest -n docingest --create-namespace -
 ## Images
 
 The chart references `{{ global.imageRegistry }}/<component>:<tag>` (tag defaults to the
-chart `appVersion`). Until an automated image-publish workflow exists, build and push from
-the repo root:
+chart `appVersion`). Pushing a `v*.*.*` tag runs `.github/workflows/release.yml`, which
+publishes every image to GHCR (`ghcr.io/<owner>/docingest-<component>:<version>`). To build
+and push your own images instead, run from the repo root:
 
 ```bash
-REG=ghcr.io/tdfleming; TAG=0.1.0
+REG=ghcr.io/maetek-technologies; TAG=1.1.0
 for c in api frontend converter chunker graph-worker; do
   docker build -f docker/$c.Dockerfile -t $REG/docingest-$c:$TAG .
   docker push $REG/docingest-$c:$TAG

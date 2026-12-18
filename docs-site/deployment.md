@@ -5,7 +5,7 @@
 The simplest deployment. Everything — API, workers, frontend, and datastores — runs on one machine.
 
 ```bash
-git clone https://github.com/tdfleming/DocIngest && cd DocIngest
+git clone https://github.com/Maetek-Technologies/DocIngest && cd DocIngest
 cp .env.example .env
 # Edit .env — at minimum change JWT_SECRET_KEY and MinIO credentials
 docker compose up --build -d
@@ -20,7 +20,7 @@ docker compose up --scale converter-worker=4 --scale chunker-worker=4 -d
 
 ## Kubernetes (Helm)
 
-A Kubernetes-agnostic chart lives in [`deploy/helm/docingest`](https://github.com/tdfleming/DocIngest/tree/master/deploy/helm/docingest). It deploys the API, workers, and frontend, with bundled MongoDB/Qdrant/Redis/MinIO enabled by default for parity with Compose.
+A Kubernetes-agnostic chart lives in [`deploy/helm/docingest`](https://github.com/Maetek-Technologies/DocIngest/tree/master/deploy/helm/docingest). It deploys the API, workers, and frontend, with bundled MongoDB/Qdrant/Redis/MinIO enabled by default for parity with Compose.
 
 ```bash
 helm install docingest ./deploy/helm/docingest \
@@ -61,14 +61,14 @@ ingress:
 helm install docingest ./deploy/helm/docingest -n docingest --create-namespace -f prod-values.yaml
 ```
 
-See the [chart README](https://github.com/tdfleming/DocIngest/blob/master/deploy/helm/docingest/README.md) for the full values reference, ingress, autoscaling, and image build/push instructions.
+See the [chart README](https://github.com/Maetek-Technologies/DocIngest/blob/master/deploy/helm/docingest/README.md) for the full values reference, ingress, autoscaling, and image build/push instructions.
 
 ## Container images
 
 Published to GHCR on each release tag:
 
 ```
-ghcr.io/tdfleming/docingest-{api,frontend,converter,chunker,graph-worker}
+ghcr.io/maetek-technologies/docingest-{api,frontend,converter,chunker,graph-worker}
 ```
 
 Tags: `<version>`, `<major>.<minor>`, `latest`, `sha-<short>` (`linux/amd64`).

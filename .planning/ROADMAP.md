@@ -2,7 +2,7 @@
 
 **Current milestone:** v1.1 Graph Frontend
 **Last updated:** 2026-12-18
-**In progress:** Phase 20 (Graph-Aware Search), in review
+**In progress:** Release 1.1.0 (v1.1 Graph Frontend milestone), in review
 **Next:** Phase 21 (Connector Framework)
 
 ---
@@ -11,7 +11,7 @@
 
 - ✅ **v1.0 MVP** — Phases 1-7 (shipped 2026-03-04)
 - ✅ **v1.0.1 Graph RAG Extension** — Phases 8-15 (shipped 2026-04-17)
-- 🚧 **v1.1 Graph Frontend** — Phases 16-20
+- 🚧 **v1.1 Graph Frontend** — Phases 16-20 (all phases complete; release 1.1.0 in review)
 - 📋 **v1.2 Product Completeness** — Phases 21+ (proposed; from 2026-06-30 market/product evaluation)
 - 🚧 **Delivered outside numbered phases** — OSS launch, organizations, billing, hybrid search, AI relationship extraction (see below)
 
@@ -59,7 +59,7 @@ Full detail: [milestones/v1.0.1-ROADMAP.md](milestones/v1.0.1-ROADMAP.md)
 - [x] **Phase 17: Document Graph Status** - Surface per-document graph build metadata (status badge, entity/relationship counts, last-built timestamp) in document list and detail views, with per-document rebuild (#30, completed 2026-12-17)
 - [x] **Phase 18: Entity Explorer** - New /entities page with paginated table, type filter, name search, and entity detail panel (#32, completed 2026-12-17)
 - [x] **Phase 19: Community Browser** - New /communities page with hierarchical view, community detail panel, and rebuild action (#36, completed 2026-12-18)
-- [ ] **Phase 20: Graph-Aware Search** - Extend search page with community context toggle that surfaces top matching communities above chunk results (in review)
+- [x] **Phase 20: Graph-Aware Search** - Extend search page with community context toggle that surfaces top matching communities above chunk results (#38, completed 2026-12-18)
 
 ### v1.2 Product Completeness (Phases 21+) — proposed
 
@@ -83,6 +83,7 @@ Work shipped directly through PRs, without a GSD phase.
 - [x] **AI relationship extraction** - spaCy's verb-based relationships found 5 links in 300 passages. Adds same-sentence co-occurrence links as the default, and an optional AI model on any OpenAI-compatible server (vLLM, Ollama, OpenRouter) chosen on a new admin Graph Settings page with a model list loaded from the server (#33, merged 2026-12-17)
 - [x] **Retry with backoff for AI relationship extraction** - Retry rate-limited (429) and temporary server errors with backoff, honoring `Retry-After`, so hosted providers such as OpenRouter work at scale instead of passages silently falling back to co-occurrence links (#34, merged 2026-12-18)
 - [x] **Rebuild all graphs from the web UI** - A "Rebuild all graphs" button on the Documents page re-queues the graph build for every complete document, e.g. after changing the relationship model. Waiting documents show as "queued" so a long queue isn't mistaken for a stalled build (#35, merged 2026-12-18)
+- [ ] **Release 1.1.0** - Version 1.1.0 in the package, API, Helm chart and web UI sidebar (from package metadata, also in `GET /v1/config`); CHANGELOG and docs-site release notes; README "What's new in 1.1"; docs and chart links moved to the Maetek-Technologies repo and Pages site (branch `release/v1.1.0`, in review; tag `v1.1.0` and GitHub release after merge)
 
 Cloud/enterprise tier (metering, SSO/SAML, audit logs, SOC2, HA/K8s) is tracked separately as the paid layer, not part of the OSS core.
 
@@ -162,7 +163,7 @@ Plans:
   1. The search page has a "Include community context" toggle; when enabled, submitting a query shows a community matches section above the chunk results
   2. Each community match in the results shows: title, truncated summary with an expand control to reveal the full text, resolution level, and linked member entities
   3. When the toggle is off, the search page behaves identically to its pre-v1.1 behavior with no regressions
-**Plans:** 3/3 plans built (in review)
+**Plans:** 3/3 plans complete (#38)
 Plans:
 - [x] 20-01-PLAN.md — Filtered community search API (top 3, no 2-entity communities, tuned minimum score, no nesting, member previews)
 - [x] 20-02-PLAN.md — Search page "Include community context" switch and community matches section
@@ -194,7 +195,7 @@ Plans:
 | 17. Document Graph Status                  | v1.1      | 2/2   | Complete    | 2026-12-17 |
 | 18. Entity Explorer                        | v1.1      | 1/1   | Complete    | 2026-12-17 |
 | 19. Community Browser                      | v1.1      | 4/4   | Complete    | 2026-12-18 |
-| 20. Graph-Aware Search                     | v1.1      | 3/3   | In review   | -          |
+| 20. Graph-Aware Search                     | v1.1      | 3/3   | Complete    | 2026-12-18 |
 | 21. Connector Framework                    | v1.2      | 0/TBD | Not started | -          |
 
 | Outside numbered phases                    | PRs       | Status      | Completed  |
@@ -207,3 +208,4 @@ Plans:
 | AI relationship extraction                 | #33       | Complete    | 2026-12-17 |
 | Retry with backoff (AI relationships)      | #34       | Complete    | 2026-12-18 |
 | Rebuild all graphs from the web UI         | #35       | Complete    | 2026-12-18 |
+| Release 1.1.0                              | -         | In review   | -          |

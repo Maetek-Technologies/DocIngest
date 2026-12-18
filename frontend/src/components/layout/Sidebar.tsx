@@ -64,7 +64,7 @@ function NavItem({ to, label, icon: Icon }: { to: string; label: string; icon: I
 
 export default function Sidebar() {
   const { isAdmin } = useAuth();
-  const { graphRagEnabled } = useAppConfig();
+  const { graphRagEnabled, version } = useAppConfig();
 
   return (
     <Box
@@ -72,6 +72,8 @@ export default function Sidebar() {
       className="w-60 min-h-screen"
       bg="brand.600"
       py={4}
+      display="flex"
+      flexDirection="column"
     >
       <Flex className="px-6 mb-6 items-center gap-3">
         <Image src="/logo.png" alt="DocIngest" boxSize="32px" />
@@ -99,6 +101,11 @@ export default function Sidebar() {
           </>
         )}
       </VStack>
+      {version && version !== "unknown" && (
+        <Text className="px-6 pt-6 text-xs" color="whiteAlpha.600" mt="auto" title="DocIngest server version">
+          DocIngest v{version}
+        </Text>
+      )}
     </Box>
   );
 }

@@ -5,6 +5,7 @@ import pytest
 
 from docingest.api.app import app
 from docingest.config import settings
+from docingest.version import __version__
 
 
 @pytest.mark.parametrize("enabled", [True, False])
@@ -19,4 +20,4 @@ async def test_config_is_public_and_reflects_flag(monkeypatch, enabled):
     async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
         resp = await client.get("/v1/config")
     assert resp.status_code == 200
-    assert resp.json() == {"graph_rag_enabled": enabled}
+    assert resp.json() == {"graph_rag_enabled": enabled, "version": __version__}

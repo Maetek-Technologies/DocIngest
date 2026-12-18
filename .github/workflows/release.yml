@@ -1,7 +1,7 @@
 name: Release images
 
 # Builds and publishes the DocIngest container images to GHCR.
-# Triggered by pushing a version tag (e.g. v0.1.0) or manually.
+# Triggered by pushing a version tag (e.g. v1.1.0) or manually.
 on:
   push:
     tags:

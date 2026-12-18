@@ -2,14 +2,17 @@
 
 **The open-source ingestion backend for RAG.** Drop-in, multi-tenant: document → clean Markdown → semantic chunks → vectors → knowledge graph. Self-host it free, or run it managed. Own your data, own your pipeline.
 
-![DocIngest pipeline](https://raw.githubusercontent.com/tdfleming/DocIngest/master/docs/assets/docingest-pipeline.svg){ width="100%" }
+![DocIngest pipeline](https://raw.githubusercontent.com/Maetek-Technologies/DocIngest/master/docs/assets/docingest-pipeline.svg){ width="100%" }
 
 Point DocIngest at a PDF, DOCX, HTML, TXT, or Markdown file and it converts to clean Markdown (IBM Docling), splits into semantic chunks, generates embeddings locally (FastEmbed — no API keys), stores them in Qdrant, and — optionally — extracts an entity/relationship knowledge graph. Every layer is tenant-isolated.
+
+!!! tip "New in 1.1"
+    Browse entities and communities in the web UI, see matching communities above your search results, extract relationships with any OpenAI-compatible AI model, rebuild graphs from the UI, and search with BM25 + vector hybrid ranking. See the [release notes](release-notes.md).
 
 ## Run it in one command
 
 ```bash
-git clone https://github.com/tdfleming/DocIngest && cd DocIngest
+git clone https://github.com/Maetek-Technologies/DocIngest && cd DocIngest
 cp .env.example .env
 docker compose up --build
 ```

@@ -8,7 +8,7 @@
 ## 1. Start the stack
 
 ```bash
-git clone https://github.com/tdfleming/DocIngest && cd DocIngest
+git clone https://github.com/Maetek-Technologies/DocIngest && cd DocIngest
 cp .env.example .env
 docker compose up --build
 ```

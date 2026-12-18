@@ -2,12 +2,13 @@
 
 **The open-source ingestion backend for RAG.** Drop-in, multi-tenant: document → clean Markdown → semantic chunks → vectors → knowledge graph. Self-host it free, or run it managed. Own your data, own your pipeline.
 
-[![CI](https://github.com/tdfleming/DocIngest/actions/workflows/ci.yml/badge.svg)](https://github.com/tdfleming/DocIngest/actions/workflows/ci.yml)
-[![Docs](https://img.shields.io/badge/docs-mkdocs-blue.svg)](https://tdfleming.github.io/DocIngest/)
+[![Release](https://img.shields.io/github/v/release/Maetek-Technologies/DocIngest)](https://github.com/Maetek-Technologies/DocIngest/releases)
+[![CI](https://github.com/Maetek-Technologies/DocIngest/actions/workflows/ci.yml/badge.svg)](https://github.com/Maetek-Technologies/DocIngest/actions/workflows/ci.yml)
+[![Docs](https://img.shields.io/badge/docs-mkdocs-blue.svg)](https://maetek-technologies.github.io/DocIngest/)
 [![License: Apache 2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 [![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-blue.svg)](https://www.python.org/)
 
-📖 **[Documentation](https://tdfleming.github.io/DocIngest/)** · [Getting Started](https://tdfleming.github.io/DocIngest/getting-started/) · [API Reference](https://tdfleming.github.io/DocIngest/api-reference/)
+📖 **[Documentation](https://maetek-technologies.github.io/DocIngest/)** · [Getting Started](https://maetek-technologies.github.io/DocIngest/getting-started/) · [API Reference](https://maetek-technologies.github.io/DocIngest/api-reference/)
 
 Point DocIngest at a PDF, DOCX, HTML, TXT, or Markdown file and it converts to clean Markdown, splits into semantic chunks, generates embeddings locally (no API keys), stores them in Qdrant, and — optionally — extracts an entity/relationship knowledge graph. Every layer is tenant-isolated. Run the whole stack with one `docker compose up` or `helm install`.
 
@@ -19,7 +20,20 @@ docker compose up --build        # full stack, batteries included
   <img src="docs/assets/docingest-pipeline.svg" alt="DocIngest pipeline: upload to convert to chunk to embed to store to search, with an optional knowledge-graph branch" width="100%">
 </p>
 
-- **[Quick Start](#quick-start)** · **[Why DocIngest](#why-docingest)** · **[API](#api-endpoints)** · **[Graph RAG](#graph-rag-optional)** · **[Deployment](#deployment)** · **[Configuration](#configuration)**
+- **[What's new in 1.1](#whats-new-in-11)** · **[Quick Start](#quick-start)** · **[Why DocIngest](#why-docingest)** · **[API](#api-endpoints)** · **[Graph RAG](#graph-rag-optional)** · **[Deployment](#deployment)** · **[Configuration](#configuration)**
+
+## What's new in 1.1
+
+DocIngest 1.1 brings the knowledge graph into the web UI:
+
+- **Explore the graph:** an entity explorer (`/entities`) and a community browser (`/communities`) with Broad → Medium → Fine levels, summaries and member entities.
+- **Community context in search:** turn on "Include community context" on the Search page to see the best-matching communities above the passages.
+- **AI relationship extraction:** point the graph worker at any OpenAI-compatible server (vLLM, Ollama, OpenRouter) from **Admin → Graph Settings**, with retries and backoff for hosted providers.
+- **Rebuild from the UI:** per-document and **Rebuild all graphs** on the Documents page; community rebuilds run in the background.
+- **Hybrid search:** BM25 + vector with Reciprocal Rank Fusion, selectable on the Search page.
+- **Organizations, signup, usage and billing**, the **MCP server and CLI**, and **container images on GHCR**.
+
+The web UI sidebar and `GET /v1/config` show the running version. See the [**changelog**](CHANGELOG.md) for everything since 0.1.0, including upgrade notes (the community rebuild API now returns `202`).
 
 ## Why DocIngest
 
@@ -46,10 +60,11 @@ See [**Benchmarks & Comparison**](docs/benchmarks.md) for the full capability/pr
 - **Local embeddings** -- FastEmbed with BAAI/bge-small-en-v1.5 (384-dim, no API keys needed)
 - **Vector search** -- Qdrant-powered similarity search with local cross-encoder reranking (`ms-marco-MiniLM`)
 - **Hybrid search** (opt-in) -- BM25 keyword + vector retrieval fused with Reciprocal Rank Fusion (`search_mode`: `vector` | `bm25` | `hybrid`)
-- **Graph RAG** (optional) -- spaCy entity & relationship extraction plus Leiden community detection with extractive summaries, exposed via `/v1/graph/*`
-- **Multi-tenancy** -- per-tenant API keys, Qdrant collections, and blob storage paths
+- **Graph RAG** (optional) -- spaCy entity extraction, relationships from co-occurrence or an AI model of your choice, and Leiden community detection with extractive summaries, exposed via `/v1/graph/*` and browsable in the web UI
+- **Multi-tenancy** -- organizations with roles, org-scoped API keys with `read` / `ingest` / `admin` scopes, per-tenant Qdrant collections and blob storage paths
+- **Usage & billing** (opt-in) -- usage metering, plan quotas, and Stripe Checkout / portal
 - **Async pipeline** -- Upload → Convert → Chunk → Embed → Store → (optional) Build Graph via ARQ job queue
-- **Web UI** -- React frontend for document upload, status tracking, and search
+- **Web UI** -- React frontend for document upload, status tracking, search (vector / BM25 / hybrid, with optional community context), and exploring entities and communities
 - **MCP server & CLI** -- connect DocIngest to Claude/Cursor via MCP, or script it with the `docingest` CLI
 - **Rate limiting** -- Redis token-bucket per API key (fail-open)
 - **Observability** -- structured JSON logging with trace IDs and per-stage timing
