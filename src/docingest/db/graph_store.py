@@ -5,6 +5,7 @@ as the first parameter, following the pattern established in mongodb.py.
 """
 
 import asyncio
+import contextlib
 import re
 from datetime import UTC, datetime
 from typing import Any, Literal
@@ -12,6 +13,7 @@ from typing import Any, Literal
 import numpy as np
 from bson import ObjectId
 from motor.motor_asyncio import AsyncIOMotorDatabase
+from pymongo.errors import OperationFailure
 
 
 async def ensure_graph_indexes(db: AsyncIOMotorDatabase) -> None:
@@ -39,11 +41,13 @@ async def ensure_graph_indexes(db: AsyncIOMotorDatabase) -> None:
     await db.relationships.create_index([("tenant_id", 1), ("doc_ids", 1)])
 
     # Communities: lookup indexes
+    # Titles are no longer unique: two communities in one build can share their
+    # top names, and old and new builds coexist until the swap.
+    with contextlib.suppress(OperationFailure):
+        await db.communities.drop_index("tenant_id_1_level_1_title_1")
     await db.communities.create_index([("tenant_id", 1), ("level", 1)])
-    await db.communities.create_index(
-        [("tenant_id", 1), ("level", 1), ("title", 1)],
-        unique=True,
-    )
+    await db.communities.create_index([("tenant_id", 1), ("build_id", 1), ("level", 1)])
+    await db.communities.create_index([("tenant_id", 1), ("parent_community_id", 1)])
     await db.communities.create_index([("tenant_id", 1), ("entity_ids", 1)])
 
 
@@ -328,18 +332,93 @@ async def list_entities(
     return docs, total
 
 
+async def get_active_community_build_id(
+    db: AsyncIOMotorDatabase, tenant_id: str
+) -> str | None:
+    """Return the build ID of the tenant's live community set (None for legacy data)."""
+    doc = await db.community_rebuilds.find_one({"_id": tenant_id}, {"active_build_id": 1})
+    return doc.get("active_build_id") if doc else None
+
+
+async def _active_build_filter(db: AsyncIOMotorDatabase, tenant_id: str) -> dict[str, Any]:
+    """Query filter selecting the live community set.
+
+    With no active build this is ``{"build_id": None}``, which matches communities
+    written before builds existed, so old data stays visible until the first rebuild.
+    """
+    return {
+        "tenant_id": tenant_id,
+        "build_id": await get_active_community_build_id(db, tenant_id),
+    }
+
+
+async def insert_community(
+    db: AsyncIOMotorDatabase,
+    tenant_id: str,
+    build_id: str,
+    community_data: dict[str, Any],
+) -> str:
+    """Insert a community belonging to ``build_id``. Not visible until the build is activated."""
+    now = datetime.now(UTC)
+    entity_ids = community_data.get("entity_ids", [])
+    result = await db.communities.insert_one({
+        "tenant_id": tenant_id,
+        "build_id": build_id,
+        "level": community_data["level"],
+        "title": community_data.get("title", ""),
+        "summary": community_data.get("summary", ""),
+        "entity_ids": entity_ids,
+        "entity_count": len(entity_ids),
+        "summary_embedding": community_data.get("summary_embedding"),
+        "parent_community_id": None,
+        "child_community_ids": [],
+        "created_at": now,
+        "updated_at": now,
+    })
+    return str(result.inserted_id)
+
+
+async def activate_community_build(
+    db: AsyncIOMotorDatabase, tenant_id: str, build_id: str
+) -> None:
+    """Make ``build_id`` the live set, then delete every other set for the tenant.
+
+    The single write to ``community_rebuilds`` is the swap readers see.
+    """
+    now = datetime.now(UTC)
+    await db.community_rebuilds.update_one(
+        {"_id": tenant_id},
+        {"$set": {"active_build_id": build_id, "updated_at": now}},
+        upsert=True,
+    )
+    await db.communities.delete_many(
+        {"tenant_id": tenant_id, "build_id": {"$ne": build_id}}
+    )
+
+
+async def discard_community_build(
+    db: AsyncIOMotorDatabase, tenant_id: str, build_id: str
+) -> None:
+    """Delete a build's documents, never the live set."""
+    if build_id == await get_active_community_build_id(db, tenant_id):
+        return
+    await db.communities.delete_many({"tenant_id": tenant_id, "build_id": build_id})
+
+
 async def upsert_community(
     db: AsyncIOMotorDatabase, tenant_id: str, community_data: dict[str, Any]
 ) -> str:
-    """Upsert a community by (tenant_id, level, title)."""
+    """Legacy helper: writes a community without a build_id. Rebuilds use insert_community."""
     now = datetime.now(UTC)
     level = community_data["level"]
     title = community_data.get("title", "")
 
+    entity_ids = community_data.get("entity_ids", [])
     set_fields: dict[str, Any] = {
         "updated_at": now,
         "summary": community_data.get("summary", ""),
-        "entity_ids": community_data.get("entity_ids", []),
+        "entity_ids": entity_ids,
+        "entity_count": len(entity_ids),
     }
     if "summary_embedding" in community_data:
         set_fields["summary_embedding"] = community_data["summary_embedding"]
@@ -376,9 +455,8 @@ async def get_communities_by_level(
     db: AsyncIOMotorDatabase, tenant_id: str, level: int
 ) -> list[dict[str, Any]]:
     """Get all communities at a specific level for a tenant."""
-    return await db.communities.find(
-        {"tenant_id": tenant_id, "level": level}
-    ).to_list(length=None)
+    query = {**await _active_build_filter(db, tenant_id), "level": level}
+    return await db.communities.find(query).to_list(length=None)
 
 
 async def list_communities(
@@ -389,7 +467,7 @@ async def list_communities(
     per_page: int = 50,
 ) -> tuple[list[dict[str, Any]], int]:
     """Paginated community listing with optional level filter. Returns (docs, total)."""
-    query: dict[str, Any] = {"tenant_id": tenant_id}
+    query: dict[str, Any] = await _active_build_filter(db, tenant_id)
     if level is not None:
         query["level"] = level
     total = await db.communities.count_documents(query)
@@ -427,7 +505,10 @@ async def search_communities_by_embedding(
     Returns list of (score, community_dict) tuples sorted by score descending.
     """
     communities = await db.communities.find(
-        {"tenant_id": tenant_id, "summary_embedding": {"$exists": True, "$ne": None}},
+        {
+            **await _active_build_filter(db, tenant_id),
+            "summary_embedding": {"$exists": True, "$ne": None},
+        },
     ).to_list(length=None)
 
     if not communities:
@@ -499,10 +580,14 @@ async def get_graph_stats(
     entity_count, relationship_count, community_count = await asyncio.gather(
         db.entities.count_documents(query),
         db.relationships.count_documents(query),
-        db.communities.count_documents(query),
+        _count_active_communities(db, tenant_id),
     )
     return {
         "entity_count": entity_count,
         "relationship_count": relationship_count,
         "community_count": community_count,
     }
+
+
+async def _count_active_communities(db: AsyncIOMotorDatabase, tenant_id: str) -> int:
+    return await db.communities.count_documents(await _active_build_filter(db, tenant_id))

@@ -7,6 +7,7 @@ extractive TF-IDF summaries, embeds them via FastEmbed, and persists to MongoDB.
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import re
 from collections import defaultdict
 from typing import Any
@@ -17,11 +18,16 @@ import numpy as np
 import structlog
 from bson import ObjectId
 from motor.motor_asyncio import AsyncIOMotorDatabase
+from pymongo import UpdateOne
 from qdrant_client.models import Filter, HasIdCondition
 from sklearn.feature_extraction.text import TfidfVectorizer
 
 from docingest.config import settings
-from docingest.db.graph_store import upsert_community
+from docingest.db.graph_store import (
+    activate_community_build,
+    discard_community_build,
+    insert_community,
+)
 from docingest.db.qdrant import collection_exists, get_qdrant
 from docingest.services.embedding import embed_texts
 
@@ -31,6 +37,7 @@ log = structlog.get_logger()
 async def build_communities(
     db: AsyncIOMotorDatabase,
     tenant_id: str,
+    build_id: str,
     resolutions: list[float] | None = None,
 ) -> dict[str, int]:
     """Detect communities and generate summaries for a tenant's entity graph.
@@ -49,8 +56,6 @@ async def build_communities(
         resolutions=resolutions,
     )
 
-    loop = asyncio.get_running_loop()
-
     # 1. Load all entities and relationships for tenant
     entities: list[dict[str, Any]] = await db.entities.find(
         {"tenant_id": tenant_id}
@@ -60,7 +65,7 @@ async def build_communities(
         {"tenant_id": tenant_id}
     ).to_list(length=None)
 
-    # 2. Guard: insufficient graph data
+    # 2. Guard: insufficient graph data. An empty graph replaces stale communities.
     if len(entities) < 3 or len(relationships) == 0:
         log.warning(
             "skipping_community_detection",
@@ -69,7 +74,39 @@ async def build_communities(
             relationship_count=len(relationships),
             reason="insufficient graph data",
         )
+        await activate_community_build(db, tenant_id, build_id)
         return {"total_communities": 0}
+
+    try:
+        stats = await _build_and_store(
+            db, tenant_id, build_id, resolutions, entities, relationships
+        )
+        await activate_community_build(db, tenant_id, build_id)
+    except BaseException:
+        # BaseException so an ARQ timeout cancellation also cleans up partial documents.
+        with contextlib.suppress(Exception):
+            await discard_community_build(db, tenant_id, build_id)
+        raise
+
+    log.info(
+        "community_build_activated",
+        tenant_id=tenant_id,
+        build_id=build_id,
+        total=stats["total_communities"],
+    )
+    return stats
+
+
+async def _build_and_store(
+    db: AsyncIOMotorDatabase,
+    tenant_id: str,
+    build_id: str,
+    resolutions: list[float],
+    entities: list[dict[str, Any]],
+    relationships: list[dict[str, Any]],
+) -> dict[str, int]:
+    """Detect communities and write them (unactivated) under ``build_id``."""
+    loop = asyncio.get_running_loop()
 
     # 3. Build igraph (blocking, offloaded to thread pool)
     graph, id_to_idx = await loop.run_in_executor(
@@ -93,9 +130,8 @@ async def build_communities(
         str(e["_id"]): e for e in entities
     }
 
-    # 6. Process each community: title, summary, embedding, upsert
+    # 6. Process each community: title, summary, embedding, insert
     stats: dict[str, int] = {}
-    # Track upserted community IDs per level for parent/child linking
     level_communities: dict[int, list[dict[str, Any]]] = defaultdict(list)
 
     for level, comm_members_list in community_map.items():
@@ -109,7 +145,6 @@ async def build_communities(
             ]
             entity_ids = [str(e["_id"]) for e in member_entities]
 
-            # Deterministic title from top entities
             title = _generate_community_title(member_entities)
 
             # Collect unique chunk_ids, capped
@@ -118,10 +153,8 @@ async def build_communities(
                 all_chunk_ids.update(ent.get("chunk_ids", []))
             chunk_ids_list = list(all_chunk_ids)[: settings.community_max_chunks]
 
-            # Fetch chunk texts from Qdrant
             chunk_texts = await _fetch_chunk_texts(tenant_id, chunk_ids_list)
 
-            # Generate extractive summary (blocking)
             summary = ""
             if chunk_texts:
                 summary = await loop.run_in_executor(
@@ -131,7 +164,6 @@ async def build_communities(
                     settings.community_max_summary_sentences,
                 )
 
-            # Embed summary (blocking)
             summary_embedding: list[float] | None = None
             if summary:
                 embeddings = await loop.run_in_executor(
@@ -139,8 +171,7 @@ async def build_communities(
                 )
                 summary_embedding = embeddings[0] if embeddings else None
 
-            # Upsert community to MongoDB
-            comm_id = await upsert_community(db, tenant_id, {
+            comm_id = await insert_community(db, tenant_id, build_id, {
                 "level": level,
                 "title": title,
                 "summary": summary,
@@ -164,7 +195,9 @@ async def build_communities(
         stats=stats,
     )
 
-    # 7. Post-process: link parent/child hierarchy across resolution levels
+    # 7. Link parent/child hierarchy across levels, rebuilt from scratch each build
+    parent_of: dict[str, str] = {}
+    children_by_parent: dict[str, list[str]] = defaultdict(list)
     sorted_levels = sorted(level_communities.keys())
     for i in range(1, len(sorted_levels)):
         child_level = sorted_levels[i]
@@ -183,16 +216,19 @@ async def build_communities(
                     best_parent_id = parent_comm["id"]
 
             if best_parent_id:
-                # Set parent on child
-                await db.communities.update_one(
-                    {"_id": ObjectId(child_comm["id"])},
-                    {"$set": {"parent_community_id": best_parent_id}},
-                )
-                # Add child to parent's child list
-                await db.communities.update_one(
-                    {"_id": ObjectId(best_parent_id)},
-                    {"$addToSet": {"child_community_ids": child_comm["id"]}},
-                )
+                parent_of[child_comm["id"]] = best_parent_id
+                children_by_parent[best_parent_id].append(child_comm["id"])
+
+    ops: list[UpdateOne] = [
+        UpdateOne({"_id": ObjectId(cid)}, {"$set": {"parent_community_id": pid}})
+        for cid, pid in parent_of.items()
+    ]
+    ops.extend(
+        UpdateOne({"_id": ObjectId(pid)}, {"$set": {"child_community_ids": kids}})
+        for pid, kids in children_by_parent.items()
+    )
+    if ops:
+        await db.communities.bulk_write(ops, ordered=False)
 
     stats["total_communities"] = sum(
         v for k, v in stats.items() if k.startswith("level_")

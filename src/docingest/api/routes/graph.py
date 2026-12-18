@@ -5,6 +5,7 @@ import time
 from typing import Literal
 
 import structlog
+from bson import ObjectId
 from fastapi import APIRouter, Depends, HTTPException, Query
 from motor.motor_asyncio import AsyncIOMotorDatabase
 from pydantic import BaseModel, Field
@@ -180,7 +181,7 @@ async def rebuild_communities(
         raise HTTPException(status_code=403, detail="Graph RAG is not enabled")
 
     log.info("community_rebuild_started", tenant_id=tenant["tenant_id"])
-    stats = await build_communities(db, tenant["tenant_id"])
+    stats = await build_communities(db, tenant["tenant_id"], str(ObjectId()))
     log.info("community_rebuild_complete", tenant_id=tenant["tenant_id"], stats=stats)
     return {"status": "ok", "communities": stats}
 
