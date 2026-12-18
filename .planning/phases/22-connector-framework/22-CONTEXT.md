@@ -1,4 +1,6 @@
-# Phase 21 — Connector Framework
+# Phase 22 — Connector Framework
+
+> Renumbered from Phase 21 on 2026-12-18: Cleaner Entity Extraction became Phase 21. Both are planned for release 1.2.
 
 **Milestone:** v1.2 (Product Completeness) — opening phase
 **Status:** 📋 Specced, not yet planned
@@ -179,14 +181,14 @@ All 403 when `CONNECTORS_ENABLED` is false.
 
 | Plan | Scope | Key requirements |
 |------|-------|------------------|
-| 21-01 | Models + config store + feature gate + indexes | CONN-02, CONN-03, CONN-14, CONN-15 |
-| 21-02 | Base contract + registry + source-agnostic sync engine (mocked connector tests) | CONN-01, CONN-04, CONN-05, CONN-06 |
-| 21-03 | S3 connector | CONN-07 |
-| 21-04 | Web Crawl connector | CONN-08 |
-| 21-05 | Google Drive connector (OAuth) | CONN-09 |
-| 21-06 | Sync worker + ARQ cron scheduling | CONN-10, CONN-11 |
-| 21-07 | Connectors REST API | CONN-12 |
-| 21-08 | Frontend Connectors page | CONN-13 |
+| 22-01 | Models + config store + feature gate + indexes | CONN-02, CONN-03, CONN-14, CONN-15 |
+| 22-02 | Base contract + registry + source-agnostic sync engine (mocked connector tests) | CONN-01, CONN-04, CONN-05, CONN-06 |
+| 22-03 | S3 connector | CONN-07 |
+| 22-04 | Web Crawl connector | CONN-08 |
+| 22-05 | Google Drive connector (OAuth) | CONN-09 |
+| 22-06 | Sync worker + ARQ cron scheduling | CONN-10, CONN-11 |
+| 22-07 | Connectors REST API | CONN-12 |
+| 22-08 | Frontend Connectors page | CONN-13 |
 
 ## Key risks & decisions
 
