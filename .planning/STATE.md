@@ -3,7 +3,7 @@ gsd_state_version: 1.0
 milestone: v1.1
 milestone_name: Graph Frontend
 status: in_progress
-stopped_at: AI relationship extraction merged (#33)
+stopped_at: Phase 19 built, in review
 last_updated: "2026-12-17T00:00:00.000Z"
 last_activity: 2026-12-18
 progress:
@@ -20,14 +20,14 @@ progress:
 See: .planning/PROJECT.md (updated 2026-04-17)
 
 **Core value:** Documents go in, searchable vectorized chunks come out — reliably and tenant-isolated.
-**Current focus:** Rebuild all graphs from the web UI (in review), then Phase 19 — community-browser
+**Current focus:** Phase 19 — community-browser (built, in review), then Phase 20
 
 ## Current Position
 
-Phase: 18
-Plan: 1 of 1 built
-Status: Phase 18 complete (#32). AI relationship extraction merged (#33). Retry with backoff merged (#34). Rebuild all graphs from the web UI in review (branch `feat/rebuild-all-graphs`).
-Last activity: 2026-12-18 — rebuild all graphs from the web UI built, in review; retry with backoff merged (#34); local graphs rebuilt with Qwen; 2026-12-17 — phase 18 merged (#32); AI relationship extraction merged (#33); phase 17 merged; web UI fixes merged (#31); hybrid search web UI merged (work outside numbered phases is listed in ROADMAP.md)
+Phase: 19
+Plan: 4 of 4 built
+Status: Phase 19 (community browser) built, in review (branch `feat/community-browser`). Phase 18 complete (#32). AI relationship extraction merged (#33). Retry with backoff merged (#34). Rebuild all graphs from the web UI merged (#35).
+Last activity: 2026-12-18 — phase 19 community browser built, in review; rebuild all graphs from the web UI built, in review; retry with backoff merged (#34); local graphs rebuilt with Qwen; 2026-12-17 — phase 18 merged (#32); AI relationship extraction merged (#33); phase 17 merged; web UI fixes merged (#31); hybrid search web UI merged (work outside numbered phases is listed in ROADMAP.md)
 
 Progress: [######----] 3/5 phases complete
 
@@ -67,5 +67,5 @@ None.
 ## Session Continuity
 
 Last session: 2026-12-18
-Stopped at: Phase 19 context gathered (`.planning/phases/19-community-browser/19-CONTEXT.md`); rebuild all graphs merged (#35)
-Resume with: `/gsd:plan-phase 19`. Local graphs were rebuilt with Qwen on 2026-12-17 (11,726 relationships; 4,012 of 5,498 entities linked) and communities rebuilt (2,161).
+Stopped at: Phase 19 built (4/4 plans), in review; rebuild all graphs merged (#35)
+Resume with: merge Phase 19, then `/gsd:plan-phase 20`. Local graphs were rebuilt with Qwen on 2026-12-17 (11,726 relationships; 4,012 of 5,498 entities linked) and communities rebuilt (2,161).

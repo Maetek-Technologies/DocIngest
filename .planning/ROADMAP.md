@@ -2,8 +2,8 @@
 
 **Current milestone:** v1.1 Graph Frontend
 **Last updated:** 2026-12-18
-**In progress:** Rebuild all graphs from the web UI, in review
-**Next:** Phase 19 (Community Browser)
+**In progress:** Phase 19 (Community Browser), in review
+**Next:** Phase 20 (Graph-Aware Search)
 
 ---
 
@@ -58,7 +58,7 @@ Full detail: [milestones/v1.0.1-ROADMAP.md](milestones/v1.0.1-ROADMAP.md)
 - [x] **Phase 16: Graph Frontend APIs** - New backend endpoints for entity list/filter/search/detail, community list/detail, and graph-aware search (completed 2026-04-17)
 - [x] **Phase 17: Document Graph Status** - Surface per-document graph build metadata (status badge, entity/relationship counts, last-built timestamp) in document list and detail views, with per-document rebuild (#30, completed 2026-12-17)
 - [x] **Phase 18: Entity Explorer** - New /entities page with paginated table, type filter, name search, and entity detail panel (#32, completed 2026-12-17)
-- [ ] **Phase 19: Community Browser** - New /communities page with hierarchical view, community detail panel, and rebuild action
+- [ ] **Phase 19: Community Browser** - New /communities page with hierarchical view, community detail panel, and rebuild action (in review)
 - [ ] **Phase 20: Graph-Aware Search** - Extend search page with community context toggle that surfaces top matching communities above chunk results
 
 ### v1.2 Product Completeness (Phases 21+) — proposed
@@ -82,7 +82,7 @@ Work shipped directly through PRs, without a GSD phase.
 - [x] **Web UI fixes from local testing** - Report a rejected API key instead of "No documents found", make Test Connection check the key, show remaining timestamps in local time (#31, merged 2026-12-17)
 - [x] **AI relationship extraction** - spaCy's verb-based relationships found 5 links in 300 passages. Adds same-sentence co-occurrence links as the default, and an optional AI model on any OpenAI-compatible server (vLLM, Ollama, OpenRouter) chosen on a new admin Graph Settings page with a model list loaded from the server (#33, merged 2026-12-17)
 - [x] **Retry with backoff for AI relationship extraction** - Retry rate-limited (429) and temporary server errors with backoff, honoring `Retry-After`, so hosted providers such as OpenRouter work at scale instead of passages silently falling back to co-occurrence links (#34, merged 2026-12-18)
-- [ ] **Rebuild all graphs from the web UI** - A "Rebuild all graphs" button on the Documents page re-queues the graph build for every complete document, e.g. after changing the relationship model. Waiting documents show as "queued" so a long queue isn't mistaken for a stalled build (branch `feat/rebuild-all-graphs`, in review)
+- [x] **Rebuild all graphs from the web UI** - A "Rebuild all graphs" button on the Documents page re-queues the graph build for every complete document, e.g. after changing the relationship model. Waiting documents show as "queued" so a long queue isn't mistaken for a stalled build (#35, merged 2026-12-18)
 
 Cloud/enterprise tier (metering, SSO/SAML, audit logs, SOC2, HA/K8s) is tracked separately as the paid layer, not part of the OSS core.
 
@@ -146,12 +146,12 @@ Plans:
   2. User can expand a parent community row to reveal child communities at finer resolution levels (hierarchical nesting)
   3. Clicking a community opens a detail panel showing the full summary, resolution level, and a list of member entities with links to their entity detail
   4. A "Rebuild communities" button triggers `POST /v1/graph/communities/rebuild`; the UI shows a loading state during the request and a success toast with rebuild stats when complete; the last-rebuild timestamp is displayed
-**Plans:** 4 plans
+**Plans:** 4/4 plans built (in review)
 Plans:
-- [ ] 19-01-PLAN.md — Clean community titles and summaries; build-scoped storage so a rebuild replaces the old set
-- [ ] 19-02-PLAN.md — Background rebuild job, status endpoint, list sort/size filter/children, detail parent and children
-- [ ] 19-03-PLAN.md — `/communities` and `/communities/:id` pages with the rebuild control
-- [ ] 19-04-PLAN.md — Docs, roadmap and live check with the user
+- [x] 19-01-PLAN.md — Clean community titles and summaries; build-scoped storage so a rebuild replaces the old set
+- [x] 19-02-PLAN.md — Background rebuild job, status endpoint, list sort/size filter/children, detail parent and children
+- [x] 19-03-PLAN.md — `/communities` and `/communities/:id` pages with the rebuild control
+- [x] 19-04-PLAN.md — Docs, roadmap and live check with the user
 **UI hint**: yes
 
 ### Phase 20: Graph-Aware Search
@@ -189,7 +189,7 @@ Plans:
 | 16. Graph Frontend APIs                    | v1.1      | 1/1 | Complete    | 2026-04-17 |
 | 17. Document Graph Status                  | v1.1      | 2/2   | Complete    | 2026-12-17 |
 | 18. Entity Explorer                        | v1.1      | 1/1   | Complete    | 2026-12-17 |
-| 19. Community Browser                      | v1.1      | 0/TBD | Not started | -          |
+| 19. Community Browser                      | v1.1      | 4/4   | In review   | -          |
 | 20. Graph-Aware Search                     | v1.1      | 0/TBD | Not started | -          |
 | 21. Connector Framework                    | v1.2      | 0/TBD | Not started | -          |
 
@@ -202,4 +202,4 @@ Plans:
 | Hybrid search: web UI                      | #29       | Complete    | 2026-12-17 |
 | AI relationship extraction                 | #33       | Complete    | 2026-12-17 |
 | Retry with backoff (AI relationships)      | #34       | Complete    | 2026-12-18 |
-| Rebuild all graphs from the web UI         | -         | In review   | -          |
+| Rebuild all graphs from the web UI         | #35       | Complete    | 2026-12-18 |

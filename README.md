@@ -132,9 +132,10 @@ DocIngest uses two auth mechanisms: **API keys** (`X-API-Key` header) for docume
 |--------|------|-------------|
 | `GET` | `/v1/graph/entities` | List entities: `q`, `entity_type`, `exclude_type`, `sort` (`name` or `documents`), `include_ids` |
 | `GET` | `/v1/graph/entities/{id}` | Entity detail with counts and the documents that mention it |
-| `GET` | `/v1/graph/communities` | List communities |
+| `GET` | `/v1/graph/communities` | List communities: `level`, `sort` (`title` or `size`), `min_entities`, `parent_id` |
 | `GET` | `/v1/graph/communities/{id}` | Community detail + members |
-| `POST` | `/v1/graph/communities/rebuild` | Rebuild communities (Leiden) |
+| `POST` | `/v1/graph/communities/rebuild` | Queue a community rebuild (admin scope, 202; 409 while one runs) |
+| `GET` | `/v1/graph/communities/rebuild/status` | Rebuild status, last rebuild time and stats, documents changed since |
 | `POST` | `/v1/graph/search` | Semantic search over community summaries |
 | `POST` | `/v1/documents/{id}/graph/rebuild` | Rebuild one document's graph |
 | `POST` | `/v1/documents/graph/rebuild` | Rebuild the graph of every processed document |
@@ -194,7 +195,7 @@ python -m spacy download en_core_web_lg
 arq docingest.workers.graph_builder.WorkerSettings
 ```
 
-Then explore the graph via `GET /v1/graph/entities`, `GET /v1/graph/communities`, and `POST /v1/graph/communities/rebuild`. See [CLAUDE.md](CLAUDE.md#graph-rag-optional-feature) for tuning knobs.
+Then explore the graph via `GET /v1/graph/entities`, `GET /v1/graph/communities`, and `POST /v1/graph/communities/rebuild` (runs in the background; poll `GET /v1/graph/communities/rebuild/status`). The web UI has a Communities page for browsing and rebuilding. See [CLAUDE.md](CLAUDE.md#graph-rag-optional-feature) for tuning knobs.
 
 **AI relationship extraction (optional):** in the web UI, open **Admin → Graph Settings**, enter the address of any OpenAI-compatible server (vLLM, Ollama, OpenRouter, …) and an API key if it needs one, click **Load models** to pick a model, then **Test** and **Save**. To use it on documents you already have, click **Rebuild all graphs** on the Documents page (or rebuild one document's graph). The model reads each passage and names how its entities relate; answers that name unknown entities or quote text not in the passage are dropped. Rate limits and temporary server errors are retried with backoff, so hosted providers work on large libraries. Passage text is sent to that server, so pick a hosted service only if that's acceptable for your documents. Large documents can take hours; raise `GRAPH_JOB_TIMEOUT_SECONDS` if needed.
 
