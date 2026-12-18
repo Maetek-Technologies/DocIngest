@@ -1,6 +1,6 @@
 # Configuration
 
-All configuration is via environment variables, loaded through pydantic-settings. See [`.env.example`](https://github.com/tdfleming/DocIngest/blob/master/.env.example) for the full list and defaults.
+All configuration is via environment variables, loaded through pydantic-settings. See [`.env.example`](https://github.com/Maetek-Technologies/DocIngest/blob/master/.env.example) for the full list and defaults.
 
 ## Datastores
 

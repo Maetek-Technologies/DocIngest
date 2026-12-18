@@ -8,7 +8,7 @@ fullnameOverride: ""
 
 global:
   # -- Container registry hosting the DocIngest images.
-  imageRegistry: ghcr.io/tdfleming
+  imageRegistry: ghcr.io/maetek-technologies
   # -- Image tag applied when a component doesn't set its own. Falls back to Chart appVersion.
   imageTag: ""
   # -- Pull secrets for private registries, e.g. [{name: regcred}].

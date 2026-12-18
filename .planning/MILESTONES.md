@@ -50,3 +50,14 @@
 **Archives:** [milestones/v1.0.1-ROADMAP.md](milestones/v1.0.1-ROADMAP.md), [milestones/v1.0.1-REQUIREMENTS.md](milestones/v1.0.1-REQUIREMENTS.md)
 
 ---
+
+---
+
+## v1.1 Graph Frontend (release 1.1.0, in review)
+
+**Delivered:** The knowledge graph in the web UI — document graph status and rebuilds, an entity explorer, a community browser with background rebuilds, and community context on the Search page — plus hybrid search, AI relationship extraction, organizations, metering and billing, the MCP server and CLI, published images and a docs site, all shipped since the 0.1.0 public release.
+
+**Phases:** 16-20 (Graph Frontend APIs, Document Graph Status, Entity Explorer, Community Browser, Graph-Aware Search), plus the work listed under "Delivered outside numbered phases" in ROADMAP.md
+**PRs:** #12-#38
+**Release:** 1.1.0 — see [CHANGELOG.md](../CHANGELOG.md). The version now comes from `pyproject.toml` and is shown in the web UI sidebar and `GET /v1/config`.
+**Status:** All phases complete; release PR in review. Tag `v1.1.0` and the GitHub release follow the merge.

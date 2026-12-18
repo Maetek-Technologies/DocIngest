@@ -53,8 +53,8 @@ List, inspect, and rebuild communities from the frontend.
 
 Extend the existing search page to optionally surface community summaries alongside chunk matches.
 
-- [x] **SEARCH-G-01** — Toggle on search page: "Include community context" — when on, search results UI includes a top-matches-by-community section above chunk results — Phase: 20 — Status: In review
-- [x] **SEARCH-G-02** — Each community match shows: title, summary (truncated with expand), resolution level, linked member entities — Phase: 20 — Status: In review
+- [x] **SEARCH-G-01** — Toggle on search page: "Include community context" — when on, search results UI includes a top-matches-by-community section above chunk results — Phase: 20 — Status: Complete
+- [x] **SEARCH-G-02** — Each community match shows: title, summary (truncated with expand), resolution level, linked member entities — Phase: 20 — Status: Complete
 - [x] **SEARCH-G-03** — Backend endpoint: new `/v1/graph/search` (or extension of existing `/v1/search` with a `include_communities` flag) returning top-k communities by embedding similarity to query — Phase: 16 — Status: Pending
 
 ---
@@ -89,8 +89,8 @@ Extend the existing search page to optionally surface community summaries alongs
 | COMM-UI-03 | Phase 19 | Complete |
 | COMM-UI-04 | Phase 19 | Complete |
 | COMM-UI-05 | Phase 16 | Complete |
-| SEARCH-G-01 | Phase 20 | In review |
-| SEARCH-G-02 | Phase 20 | In review |
+| SEARCH-G-01 | Phase 20 | Complete |
+| SEARCH-G-02 | Phase 20 | Complete |
 | SEARCH-G-03 | Phase 16 | Complete |
 
 ---

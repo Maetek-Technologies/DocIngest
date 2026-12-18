@@ -3,12 +3,12 @@ gsd_state_version: 1.0
 milestone: v1.1
 milestone_name: Graph Frontend
 status: in_progress
-stopped_at: Phase 20 built, in review
+stopped_at: v1.1 milestone complete; release 1.1.0 in review
 last_updated: "2026-12-17T00:00:00.000Z"
 last_activity: 2026-12-18
 progress:
   total_phases: 5
-  completed_phases: 4
+  completed_phases: 5
   total_plans: 3
   completed_plans: 3
 ---
@@ -20,23 +20,23 @@ progress:
 See: .planning/PROJECT.md (updated 2026-04-17)
 
 **Core value:** Documents go in, searchable vectorized chunks come out — reliably and tenant-isolated.
-**Current focus:** Phase 20 — graph-aware search (in review)
+**Current focus:** Release 1.1.0 (in review), then Phase 21 (Connector Framework)
 
 ## Current Position
 
 Phase: 20
 Plan: 3 of 3 complete
-Status: Phase 20 (graph-aware search) built, in review. Phase 19 (community browser) complete (#36). Phase 18 complete (#32). AI relationship extraction merged (#33). Retry with backoff merged (#34). Rebuild all graphs from the web UI merged (#35).
-Last activity: 2026-12-18 — phase 19 community browser merged (#36); rebuild all graphs from the web UI merged (#35); retry with backoff merged (#34); local graphs rebuilt with Qwen; 2026-12-17 — phase 18 merged (#32); AI relationship extraction merged (#33); phase 17 merged; web UI fixes merged (#31); hybrid search web UI merged (work outside numbered phases is listed in ROADMAP.md)
+Status: All v1.1 phases complete. Phase 20 (graph-aware search) merged (#38). Release 1.1.0 in review (branch `release/v1.1.0`). Phase 19 (community browser) complete (#36). Phase 18 complete (#32). AI relationship extraction merged (#33). Retry with backoff merged (#34). Rebuild all graphs from the web UI merged (#35).
+Last activity: 2026-12-18 — release 1.1.0 prepared; phase 20 graph-aware search merged (#38); phase 19 community browser merged (#36); rebuild all graphs from the web UI merged (#35); retry with backoff merged (#34); local graphs rebuilt with Qwen; 2026-12-17 — phase 18 merged (#32); AI relationship extraction merged (#33); phase 17 merged; web UI fixes merged (#31); hybrid search web UI merged (work outside numbered phases is listed in ROADMAP.md)
 
-Progress: [########--] 4/5 phases complete
+Progress: [##########] 5/5 phases complete
 
 ## Performance Metrics
 
 | Metric | Value |
 |--------|-------|
 | Phases total (v1.1) | 5 |
-| Phases complete | 2 |
+| Phases complete | 5 |
 | Plans total | TBD |
 | Plans complete | 3 |
 | Requirements mapped | 17/17 |
@@ -67,5 +67,5 @@ None.
 ## Session Continuity
 
 Last session: 2026-12-18
-Stopped at: Phase 20 built (3 plans), PR for Phase 20 open and in review; GRAPH_SEARCH_MIN_SCORE chosen as 0.61; Phase 19 complete (#36)
-Resume with: merge the Phase 20 PR, then mark Phase 20 complete and plan Phase 21. Local graphs were rebuilt with Qwen on 2026-12-17 (11,726 relationships; 4,012 of 5,498 entities linked) and communities rebuilt (2,161); on 2026-12-18 communities rebuilt with the Phase 19 build (2,149).
+Stopped at: v1.1 milestone complete (Phase 20 merged, #38); release 1.1.0 PR in review; GRAPH_SEARCH_MIN_SCORE is 0.61
+Resume with: merge the release 1.1.0 PR, tag `v1.1.0` and publish the GitHub release (this also publishes the GHCR images), then plan Phase 21. Candidate follow-up: cleaner entity extraction (table cells, `**` leftovers and record IDs become entities). Local graphs were rebuilt with Qwen on 2026-12-17 (11,726 relationships; 4,012 of 5,498 entities linked) and communities rebuilt (2,161); on 2026-12-18 communities rebuilt with the Phase 19 build (2,149).

@@ -8,5 +8,9 @@ export function useAppConfig() {
     queryFn: getConfig,
     staleTime: Infinity,
   });
-  return { graphRagEnabled: data?.graph_rag_enabled ?? false, isLoading };
+  return {
+    graphRagEnabled: data?.graph_rag_enabled ?? false,
+    version: data?.version,
+    isLoading,
+  };
 }

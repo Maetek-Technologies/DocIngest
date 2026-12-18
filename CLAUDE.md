@@ -191,7 +191,8 @@ ruff check --fix src/  # Auto-fix lint issues
 - Error responses use `{"error": {"code": "...", "message": "...", "details": {}}}` format
 - Rate limiting enforced per API key via Redis token-bucket (fail-open)
 - `GET /v1/documents/stats` returns aggregated counts by status (used by dashboard instead of client-side filtering)
-- `GET /v1/config` is public and returns `graph_rag_enabled`; the web UI uses it to show or hide graph features. Never add secrets to it.
+- `GET /v1/config` is public and returns `graph_rag_enabled` and `version`; the web UI uses it to show or hide graph features and shows the version at the bottom of the sidebar. Never add secrets to it.
+- **Version**: `pyproject.toml` is the single source of truth. `docingest/version.py` reads it from package metadata (`__version__`) for FastAPI/OpenAPI, `GET /v1/config` and telemetry. On a release, bump `pyproject.toml`, `frontend/package.json` (+ lockfile), the Helm chart `version`/`appVersion`, and add a `CHANGELOG.md` entry (mirrored in `docs-site/release-notes.md`); pushing a `vX.Y.Z` tag publishes the images to GHCR.
 - `POST /v1/search` takes `search_mode` (`vector` default | `bm25` | `hybrid`) and optional `hybrid_alpha`. Non-vector modes return 403 unless `HYBRID_SEARCH_ENABLED`, and 409 if the tenant's collection has no sparse vectors yet. Hybrid fuses dense + BM25 with weighted RRF (`services/hybrid_search.py`), scores normalized to 0..1, then reranks as usual. `GET /v1/search/config` returns `hybrid_enabled` and the default `hybrid_alpha`; the web UI uses it to show or hide the search-mode selector.
 
 ### Docker

@@ -32,6 +32,7 @@ from docingest.db.usage import ensure_usage_indexes
 from docingest.logging_config import configure_logging
 from docingest.services.rate_limiter import close_rate_limiter, init_rate_limiter
 from docingest.services.telemetry import telemetry_loop
+from docingest.version import __version__
 
 configure_logging()
 
@@ -76,7 +77,7 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(
     title="DocIngest",
-    version="0.1.0",
+    version=__version__,
     description="Multi-tenant document ingestion engine for RAG and semantic search",
     lifespan=lifespan,
 )

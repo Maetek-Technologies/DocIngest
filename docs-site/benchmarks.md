@@ -29,7 +29,7 @@ DocIngest runs conversion, embedding, and reranking **locally** — no per-page 
 
 ## Reproducible performance harness
 
-Measure your own instance with [`scripts/benchmark.py`](https://github.com/tdfleming/DocIngest/blob/master/scripts/benchmark.py):
+Measure your own instance with [`scripts/benchmark.py`](https://github.com/Maetek-Technologies/DocIngest/blob/master/scripts/benchmark.py):
 
 ```bash
 export DOCINGEST_API_KEY="<your key>"
@@ -43,4 +43,4 @@ python scripts/benchmark.py \
 
 It reports ingestion throughput (docs/s, MB/s), per-document latency (p50/p95), chunk counts, and search latency (client + server, p50/p95). Always report your hardware alongside the numbers.
 
-Full methodology and a results template: [docs/benchmarks.md](https://github.com/tdfleming/DocIngest/blob/master/docs/benchmarks.md).
+Full methodology and a results template: [docs/benchmarks.md](https://github.com/Maetek-Technologies/DocIngest/blob/master/docs/benchmarks.md).

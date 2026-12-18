@@ -3,12 +3,12 @@ name: docingest
 description: Multi-tenant document ingestion engine for RAG and semantic search
 type: application
 # Chart version — bump on chart changes.
-version: 0.1.0
+version: 1.1.0
 # Application version — the DocIngest image tag deployed by default.
-appVersion: "0.1.0"
-home: https://github.com/tdfleming/DocIngest
+appVersion: "1.1.0"
+home: https://github.com/Maetek-Technologies/DocIngest
 sources:
-  - https://github.com/tdfleming/DocIngest
+  - https://github.com/Maetek-Technologies/DocIngest
 keywords:
   - rag
   - embeddings
