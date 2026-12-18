@@ -7,6 +7,7 @@ extractive TF-IDF summaries, embeds them via FastEmbed, and persists to MongoDB.
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import re
 from collections import defaultdict
 from typing import Any
@@ -17,11 +18,16 @@ import numpy as np
 import structlog
 from bson import ObjectId
 from motor.motor_asyncio import AsyncIOMotorDatabase
+from pymongo import UpdateOne
 from qdrant_client.models import Filter, HasIdCondition
 from sklearn.feature_extraction.text import TfidfVectorizer
 
 from docingest.config import settings
-from docingest.db.graph_store import upsert_community
+from docingest.db.graph_store import (
+    activate_community_build,
+    discard_community_build,
+    insert_community,
+)
 from docingest.db.qdrant import collection_exists, get_qdrant
 from docingest.services.embedding import embed_texts
 
@@ -31,6 +37,7 @@ log = structlog.get_logger()
 async def build_communities(
     db: AsyncIOMotorDatabase,
     tenant_id: str,
+    build_id: str,
     resolutions: list[float] | None = None,
 ) -> dict[str, int]:
     """Detect communities and generate summaries for a tenant's entity graph.
@@ -49,8 +56,6 @@ async def build_communities(
         resolutions=resolutions,
     )
 
-    loop = asyncio.get_running_loop()
-
     # 1. Load all entities and relationships for tenant
     entities: list[dict[str, Any]] = await db.entities.find(
         {"tenant_id": tenant_id}
@@ -60,7 +65,7 @@ async def build_communities(
         {"tenant_id": tenant_id}
     ).to_list(length=None)
 
-    # 2. Guard: insufficient graph data
+    # 2. Guard: insufficient graph data. An empty graph replaces stale communities.
     if len(entities) < 3 or len(relationships) == 0:
         log.warning(
             "skipping_community_detection",
@@ -69,7 +74,39 @@ async def build_communities(
             relationship_count=len(relationships),
             reason="insufficient graph data",
         )
+        await activate_community_build(db, tenant_id, build_id)
         return {"total_communities": 0}
+
+    try:
+        stats = await _build_and_store(
+            db, tenant_id, build_id, resolutions, entities, relationships
+        )
+        await activate_community_build(db, tenant_id, build_id)
+    except BaseException:
+        # BaseException so an ARQ timeout cancellation also cleans up partial documents.
+        with contextlib.suppress(Exception):
+            await discard_community_build(db, tenant_id, build_id)
+        raise
+
+    log.info(
+        "community_build_activated",
+        tenant_id=tenant_id,
+        build_id=build_id,
+        total=stats["total_communities"],
+    )
+    return stats
+
+
+async def _build_and_store(
+    db: AsyncIOMotorDatabase,
+    tenant_id: str,
+    build_id: str,
+    resolutions: list[float],
+    entities: list[dict[str, Any]],
+    relationships: list[dict[str, Any]],
+) -> dict[str, int]:
+    """Detect communities and write them (unactivated) under ``build_id``."""
+    loop = asyncio.get_running_loop()
 
     # 3. Build igraph (blocking, offloaded to thread pool)
     graph, id_to_idx = await loop.run_in_executor(
@@ -93,9 +130,8 @@ async def build_communities(
         str(e["_id"]): e for e in entities
     }
 
-    # 6. Process each community: title, summary, embedding, upsert
+    # 6. Process each community: title, summary, embedding, insert
     stats: dict[str, int] = {}
-    # Track upserted community IDs per level for parent/child linking
     level_communities: dict[int, list[dict[str, Any]]] = defaultdict(list)
 
     for level, comm_members_list in community_map.items():
@@ -109,8 +145,7 @@ async def build_communities(
             ]
             entity_ids = [str(e["_id"]) for e in member_entities]
 
-            # Deterministic title from top entities
-            title = _generate_community_title(member_entities, level)
+            title = _generate_community_title(member_entities)
 
             # Collect unique chunk_ids, capped
             all_chunk_ids: set[str] = set()
@@ -118,10 +153,8 @@ async def build_communities(
                 all_chunk_ids.update(ent.get("chunk_ids", []))
             chunk_ids_list = list(all_chunk_ids)[: settings.community_max_chunks]
 
-            # Fetch chunk texts from Qdrant
             chunk_texts = await _fetch_chunk_texts(tenant_id, chunk_ids_list)
 
-            # Generate extractive summary (blocking)
             summary = ""
             if chunk_texts:
                 summary = await loop.run_in_executor(
@@ -131,7 +164,6 @@ async def build_communities(
                     settings.community_max_summary_sentences,
                 )
 
-            # Embed summary (blocking)
             summary_embedding: list[float] | None = None
             if summary:
                 embeddings = await loop.run_in_executor(
@@ -139,8 +171,7 @@ async def build_communities(
                 )
                 summary_embedding = embeddings[0] if embeddings else None
 
-            # Upsert community to MongoDB
-            comm_id = await upsert_community(db, tenant_id, {
+            comm_id = await insert_community(db, tenant_id, build_id, {
                 "level": level,
                 "title": title,
                 "summary": summary,
@@ -164,7 +195,9 @@ async def build_communities(
         stats=stats,
     )
 
-    # 7. Post-process: link parent/child hierarchy across resolution levels
+    # 7. Link parent/child hierarchy across levels, rebuilt from scratch each build
+    parent_of: dict[str, str] = {}
+    children_by_parent: dict[str, list[str]] = defaultdict(list)
     sorted_levels = sorted(level_communities.keys())
     for i in range(1, len(sorted_levels)):
         child_level = sorted_levels[i]
@@ -183,16 +216,19 @@ async def build_communities(
                     best_parent_id = parent_comm["id"]
 
             if best_parent_id:
-                # Set parent on child
-                await db.communities.update_one(
-                    {"_id": ObjectId(child_comm["id"])},
-                    {"$set": {"parent_community_id": best_parent_id}},
-                )
-                # Add child to parent's child list
-                await db.communities.update_one(
-                    {"_id": ObjectId(best_parent_id)},
-                    {"$addToSet": {"child_community_ids": child_comm["id"]}},
-                )
+                parent_of[child_comm["id"]] = best_parent_id
+                children_by_parent[best_parent_id].append(child_comm["id"])
+
+    ops: list[UpdateOne] = [
+        UpdateOne({"_id": ObjectId(cid)}, {"$set": {"parent_community_id": pid}})
+        for cid, pid in parent_of.items()
+    ]
+    ops.extend(
+        UpdateOne({"_id": ObjectId(pid)}, {"$set": {"child_community_ids": kids}})
+        for pid, kids in children_by_parent.items()
+    )
+    if ops:
+        await db.communities.bulk_write(ops, ordered=False)
 
     stats["total_communities"] = sum(
         v for k, v in stats.items() if k.startswith("level_")
@@ -275,54 +311,165 @@ def _detect_communities_multi_resolution(
     return results
 
 
+_FENCE_RE = re.compile(r"(```|~~~).*?(?:\1|\Z)", re.DOTALL)
+_HEADING_LINE_RE = re.compile(r"^#{1,6}(\s|$)")
+_TOC_LINE_RE = re.compile(r"(?:\.{3,}|\u2026|\t|\s)\s*\d{1,4}[*_\s]*$")
+_JSONISH_LINE_RE = re.compile(r'^(?:[\[\]{}(),]|"[^"]*"\s*:)')
+_IMAGE_RE = re.compile(r"!\[[^\]]*\]\([^)]*\)")
+_LINK_RE = re.compile(r"\[([^\]]+)\]\([^)]*\)")
+_HTML_TAG_RE = re.compile(r"<[^>]+>")
+_LIST_MARKER_RE = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s+")
+_QUOTE_RE = re.compile(r"^\s*>\s*")
+_SENTENCE_END_RE = re.compile(r"[.!?][\"')\]]?$")
+
+
+def _clean_markdown_line(line: str) -> str:
+    """Strip markdown syntax from a single line, leaving plain text."""
+    line = _IMAGE_RE.sub("", line)
+    line = _LINK_RE.sub(r"\1", line)
+    line = _HTML_TAG_RE.sub("", line)
+    line = _LIST_MARKER_RE.sub("", line)
+    line = _QUOTE_RE.sub("", line)
+    line = line.replace("`", "").replace("*", "").replace("__", "")
+    return re.sub(r"\s+", " ", line).strip()
+
+
+def _is_non_prose_line(line: str) -> bool:
+    stripped = line.strip()
+    if (
+        _HEADING_LINE_RE.match(stripped)
+        or _TOC_LINE_RE.search(stripped)
+        or _JSONISH_LINE_RE.match(stripped)
+        or stripped.startswith("|")
+    ):
+        return True
+    non_space = [c for c in stripped if not c.isspace()]
+    letters = sum(1 for c in non_space if c.isalpha())
+    return bool(non_space) and letters / len(non_space) < 0.6
+
+
+def _prose_paragraphs(text: str) -> list[str]:
+    """Return cleaned prose paragraphs, dropping headings, TOC lines, code, JSON, tables."""
+    text = _FENCE_RE.sub("\n", text)
+    paragraphs: list[str] = []
+    current: list[str] = []
+
+    def flush() -> None:
+        if current:
+            joined = " ".join(current).strip()
+            if joined:
+                paragraphs.append(joined)
+            current.clear()
+
+    for raw in text.splitlines():
+        if not raw.strip():
+            flush()
+            continue
+        if _is_non_prose_line(raw):
+            flush()
+            continue
+        cleaned = _clean_markdown_line(raw)
+        if cleaned:
+            current.append(cleaned)
+    flush()
+    return paragraphs
+
+
+def _is_prose_sentence(s: str) -> bool:
+    return len(s) > 20 and len(s.split()) >= 5 and bool(_SENTENCE_END_RE.search(s))
+
+
 def _extractive_summary(texts: list[str], max_sentences: int = 5) -> str:
     """Generate an extractive summary from texts using TF-IDF sentence scoring.
 
-    Splits all texts into sentences, scores by mean TF-IDF value,
-    and returns the top-k sentences in their original order.
+    Only prose is considered: markdown headings, table-of-contents lines, code
+    blocks, JSON and table rows are dropped and markdown symbols stripped. The
+    top-k sentences are returned in their original order.
     """
-    # Split into sentences
+    paragraphs: list[str] = []
     sentences: list[str] = []
     for text in texts:
-        sents = re.split(r"(?<=[.!?])\s+", text.strip())
-        for s in sents:
-            s = s.strip()
-            if len(s) > 20:  # skip very short fragments
-                sentences.append(s)
+        for para in _prose_paragraphs(text):
+            paragraphs.append(para)
+            for s in re.split(r"(?<=[.!?])\s+", para):
+                s = s.strip()
+                if _is_prose_sentence(s):
+                    sentences.append(s)
 
     if not sentences:
-        return " ".join(texts)[:500] if texts else ""
+        return " ".join(paragraphs)[:500] if paragraphs else ""
 
     if len(sentences) <= max_sentences:
         return " ".join(sentences)
 
-    # Compute TF-IDF scores
     vectorizer = TfidfVectorizer(stop_words="english", max_features=5000)
     tfidf_matrix = vectorizer.fit_transform(sentences)
-
-    # Score each sentence by mean TF-IDF value across its terms
     scores = np.asarray(tfidf_matrix.mean(axis=1)).flatten()
 
-    # Select top-k indices, then sort by original order for coherence
     top_indices = np.argsort(scores)[-max_sentences:]
     top_indices = sorted(top_indices)
 
     return " ".join(sentences[i] for i in top_indices)
 
 
-def _generate_community_title(member_entities: list[dict[str, Any]], level: int) -> str:
-    """Generate a deterministic title from top entities by mention_count.
+_HEADING_NAME_RE = re.compile(
+    r"^(?:chapter|part|section|appendix|figure|fig\.?|table|page|volume|vol\.?|book"
+    r"|lesson|unit|module|step)\s+(?:\d+(?:\.\d+)*|[ivxlcdm]+|[a-z])\b",
+    re.IGNORECASE,
+)
+_STRUCTURE_NAMES = frozenset({
+    "contents", "table of contents", "index", "preface", "foreword", "introduction",
+    "acknowledgments", "acknowledgements", "bibliography", "references", "glossary",
+    "appendix", "epilogue", "prologue", "conclusion", "summary", "chapter", "part",
+    "section", "notes",
+})
+_NUMBER_RE = re.compile(r"^\d+(?:[.,]\d+)*$")
 
-    Format: 'L{level}: Entity1, Entity2, Entity3'
-    Deterministic for upsert deduplication.
-    """
-    sorted_ents = sorted(
-        member_entities,
-        key=lambda e: e.get("mention_count", 0),
-        reverse=True,
+
+def _is_heading_like(name: str) -> bool:
+    """True for names such as 'Chapter 16', 'Part I', 'Contents' or plain numbers."""
+    n = name.strip()
+    return bool(
+        _HEADING_NAME_RE.match(n) or n.casefold() in _STRUCTURE_NAMES or _NUMBER_RE.match(n)
     )
-    top_names = [e.get("name", "unknown") for e in sorted_ents[:3]]
-    return f"L{level}: {', '.join(top_names)}"
+
+
+def _generate_community_title(member_entities: list[dict[str, Any]]) -> str:
+    """Generate a deterministic title from the top three member names.
+
+    Members are ranked by document count, then passage count, then name.
+    mention_count is deliberately not used because it drifts across rebuilds.
+    Dates and heading-like names are skipped unless nothing else is left.
+    """
+
+    def key(e: dict[str, Any]) -> tuple[int, int, str, str]:
+        name = e.get("name", "") or ""
+        return (
+            -len(e.get("doc_ids") or []),
+            -len(e.get("chunk_ids") or []),
+            name.casefold(),
+            name,
+        )
+
+    named = [e for e in member_entities if (e.get("name") or "").strip()]
+    candidates = [
+        e for e in named
+        if e.get("entity_type") != "date" and not _is_heading_like(e["name"])
+    ]
+    if not candidates:
+        candidates = named
+
+    names: list[str] = []
+    seen: set[str] = set()
+    for e in sorted(candidates, key=key):
+        name = e["name"].strip()
+        if name.casefold() in seen:
+            continue
+        seen.add(name.casefold())
+        names.append(name)
+        if len(names) == 3:
+            break
+    return ", ".join(names) if names else "Untitled community"
 
 
 async def _fetch_chunk_texts(

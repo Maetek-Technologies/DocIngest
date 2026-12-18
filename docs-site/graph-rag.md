@@ -44,15 +44,23 @@ When enabled, these endpoints are available (they return `403` when disabled):
 |--------|------|-------------|
 | `GET` | `/v1/graph/entities` | List entities (paginated) |
 | `GET` | `/v1/graph/entities/{id}` | Entity detail + neighbors |
-| `GET` | `/v1/graph/communities` | List communities |
+| `GET` | `/v1/graph/communities` | List communities: `level`, `sort` (`title` or `size`), `min_entities`, `parent_id` |
 | `GET` | `/v1/graph/communities/{id}` | Community detail + members |
-| `POST` | `/v1/graph/communities/rebuild` | Rebuild communities (Leiden) |
+| `POST` | `/v1/graph/communities/rebuild` | Queue a community rebuild (admin scope, 202; 409 while one runs) |
+| `GET` | `/v1/graph/communities/rebuild/status` | Rebuild status, last rebuild time and stats, documents changed since |
 | `POST` | `/v1/graph/search` | Semantic search over community summaries |
 
 Community detection is **on demand** and tenant-wide — trigger a rebuild after ingesting a batch:
 
 ```bash
 curl -X POST http://localhost:8000/v1/graph/communities/rebuild \
+  -H "X-API-Key: <your-key>"
+```
+
+The POST returns `202` immediately and the rebuild runs in the background on the graph worker. Check progress with:
+
+```bash
+curl http://localhost:8000/v1/graph/communities/rebuild/status \
   -H "X-API-Key: <your-key>"
 ```
 

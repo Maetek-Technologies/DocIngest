@@ -2,7 +2,8 @@
 
 Consumes 'build_graph' jobs from Redis. Fetches chunk payloads from Qdrant,
 extracts entities and relationships via spaCy NLP, and upserts them to the
-MongoDB graph store.
+MongoDB graph store. Also consumes 'rebuild_communities' jobs, which rebuild a
+tenant's communities in the background and record progress in community_rebuilds.
 """
 
 import asyncio
@@ -17,8 +18,14 @@ from docingest.logging_config import configure_logging
 configure_logging()
 
 from docingest.config import settings  # noqa: E402
+from docingest.db.community_rebuilds import (  # noqa: E402
+    fail_community_rebuild,
+    finish_community_rebuild,
+    start_community_rebuild,
+)
 from docingest.db.graph_store import (  # noqa: E402
     delete_doc_graph_data,
+    ensure_graph_indexes,
     find_entities_by_names,
     upsert_entity,
     upsert_relationship,
@@ -28,6 +35,7 @@ from docingest.db.qdrant import get_doc_chunks, get_qdrant  # noqa: E402
 from docingest.db.redis import get_redis_settings  # noqa: E402
 from docingest.models.document import DocumentStatus  # noqa: E402
 from docingest.services.app_logger import log_event  # noqa: E402
+from docingest.services.community_detection import build_communities  # noqa: E402
 from docingest.services.entity_extraction import (  # noqa: E402
     analyze_chunk_async,
     resolve_entity,
@@ -378,8 +386,54 @@ async def build_graph(ctx: dict, doc_id: str, tenant_id: str, trace_id: str = ""
         structlog.contextvars.unbind_contextvars("trace_id", "doc_id")
 
 
+async def rebuild_communities(
+    ctx: dict, tenant_id: str, build_id: str, trace_id: str = ""
+) -> dict | None:
+    """Rebuild a tenant's communities in the background and record the outcome.
+
+    Failures are recorded on the status record and not raised, so ARQ does not retry.
+    """
+    db = await get_db()
+    structlog.contextvars.bind_contextvars(trace_id=trace_id, tenant_id=tenant_id)
+    try:
+        if not await start_community_rebuild(db, tenant_id, build_id):
+            log.info("community_rebuild_skipped", build_id=build_id)
+            return None
+        if not settings.graph_rag_enabled:
+            await fail_community_rebuild(db, tenant_id, build_id, "Graph RAG is not enabled")
+            return None
+        try:
+            # Drops the old unique title index even if the API has not restarted yet.
+            await ensure_graph_indexes(db)
+            stats = await build_communities(db, tenant_id, build_id)
+        except asyncio.CancelledError:
+            await fail_community_rebuild(
+                db, tenant_id, build_id, "The rebuild was cancelled or timed out"
+            )
+            raise
+        except Exception as e:
+            log.error("community_rebuild_failed", build_id=build_id, error=str(e))
+            asyncio.create_task(
+                log_event(
+                    "error",
+                    "community_rebuild_failed",
+                    "graph_builder",
+                    trace_id=trace_id,
+                    tenant_id=tenant_id,
+                    error=str(e),
+                )
+            )
+            await fail_community_rebuild(db, tenant_id, build_id, str(e) or type(e).__name__)
+            return None
+        await finish_community_rebuild(db, tenant_id, build_id, stats)
+        log.info("community_rebuild_complete", build_id=build_id, stats=stats)
+        return stats
+    finally:
+        structlog.contextvars.unbind_contextvars("trace_id", "tenant_id")
+
+
 class WorkerSettings:
-    functions = [build_graph]
+    functions = [build_graph, rebuild_communities]
     redis_settings = get_redis_settings()
     queue_name = "arq:queue:graph"
     max_jobs = 4

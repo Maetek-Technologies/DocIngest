@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+
 import pytest
 from bson import ObjectId
 
@@ -34,13 +36,15 @@ needs_sklearn = pytest.mark.skipif(not HAS_SKLEARN, reason="scikit-learn not ins
 
 
 def _make_entity(name: str, entity_type: str = "organization", mention_count: int = 1,
-                 chunk_ids: list[str] | None = None) -> dict:
+                 chunk_ids: list[str] | None = None,
+                 doc_ids: list[str] | None = None) -> dict:
     return {
         "_id": ObjectId(),
         "name": name,
         "entity_type": entity_type,
         "mention_count": mention_count,
         "chunk_ids": chunk_ids or [],
+        "doc_ids": doc_ids or [],
     }
 
 
@@ -115,46 +119,119 @@ class TestExtractiveSummary:
 
 @needs_graph
 class TestGenerateCommunityTitle:
-    """Tests for _generate_community_title (pure logic, but module requires igraph import)."""
+    """Tests for _generate_community_title and _is_heading_like."""
 
-    def test_top_3_by_mention_count(self):
+    def test_documented_example(self):
         from docingest.services.community_detection import _generate_community_title
 
         entities = [
-            _make_entity("Alpha", mention_count=10),
-            _make_entity("Beta", mention_count=50),
-            _make_entity("Gamma", mention_count=30),
-            _make_entity("Delta", mention_count=5),
-            _make_entity("Epsilon", mention_count=20),
+            _make_entity("Microsoft Research", doc_ids=["a", "b", "c"]),
+            _make_entity("State", doc_ids=["a", "b"], chunk_ids=["x"]),
+            _make_entity("Chapter 16", doc_ids=list("abcde")),
+            _make_entity("2024", entity_type="date", doc_ids=list("abcdefghi")),
+            _make_entity("Agentic AI", doc_ids=["a", "b"], chunk_ids=[str(i) for i in range(10)]),
         ]
-        title = _generate_community_title(entities, level=0)
-        assert title.startswith("L0: ")
-        # Top 3 by mention_count: Beta(50), Gamma(30), Epsilon(20)
-        assert "Beta" in title
-        assert "Gamma" in title
-        assert "Epsilon" in title
-        # Delta and Alpha should NOT be in title
-        assert "Delta" not in title
-        assert "Alpha" not in title
+        title = _generate_community_title(entities)
+        assert title == "Microsoft Research, Agentic AI, State"
+        assert re.match(r"^L\d+: ", title) is None
 
-    def test_single_entity(self):
-        from docingest.services.community_detection import _generate_community_title
-
-        entities = [_make_entity("OnlyOne", mention_count=5)]
-        title = _generate_community_title(entities, level=2)
-        assert title == "L2: OnlyOne"
-
-    def test_determinism(self):
+    def test_mention_count_ignored(self):
         from docingest.services.community_detection import _generate_community_title
 
         entities = [
-            _make_entity("Foo", mention_count=10),
-            _make_entity("Bar", mention_count=20),
-            _make_entity("Baz", mention_count=15),
+            _make_entity("A", mention_count=50, doc_ids=["1"]),
+            _make_entity("B", mention_count=1, doc_ids=["1", "2", "3", "4"]),
         ]
-        title1 = _generate_community_title(entities, level=1)
-        title2 = _generate_community_title(entities, level=1)
-        assert title1 == title2
+        assert _generate_community_title(entities) == "B, A"
+
+    def test_deterministic_under_reordering(self):
+        from docingest.services.community_detection import _generate_community_title
+
+        entities = [_make_entity(n, doc_ids=["1"]) for n in ["beta", "Alpha", "gamma", "Delta"]]
+        t1 = _generate_community_title(entities)
+        t2 = _generate_community_title(list(reversed(entities)))
+        assert t1 == t2 == "Alpha, beta, Delta"
+
+    @pytest.mark.parametrize(
+        "name",
+        ["Chapter 16", "Part I", "Part II: Foundations", "Section 3.2", "Appendix A",
+         "Table of Contents", "Contents", "Preface", "Index", "12", "Chapter XIV"],
+    )
+    def test_heading_like_names(self, name):
+        from docingest.services.community_detection import _is_heading_like
+
+        assert _is_heading_like(name)
+
+    @pytest.mark.parametrize(
+        "name",
+        ["Step Functions", "Microsoft Research", "Partition Tolerance", "Indexing", "LLC",
+         "DVD", "Civil", "Vivid", "MD", "DC", "Mix", "XIV"],
+    )
+    def test_not_heading_like_names(self, name):
+        from docingest.services.community_detection import _is_heading_like
+
+        assert not _is_heading_like(name)
+
+    def test_case_insensitive_dedupe(self):
+        from docingest.services.community_detection import _generate_community_title
+
+        entities = [
+            _make_entity("OpenAI", doc_ids=["1", "2"]),
+            _make_entity("openai", doc_ids=["1"]),
+            _make_entity("Other", doc_ids=["1"]),
+        ]
+        assert _generate_community_title(entities) == "OpenAI, Other"
+
+    def test_all_filtered_falls_back(self):
+        from docingest.services.community_detection import _generate_community_title
+
+        entities = [
+            _make_entity("Chapter 1", doc_ids=["1"]),
+            _make_entity("2024", entity_type="date"),
+        ]
+        assert _generate_community_title(entities) == "Chapter 1, 2024"
+
+    def test_empty(self):
+        from docingest.services.community_detection import _generate_community_title
+
+        assert _generate_community_title([]) == "Untitled community"
+
+
+@needs_sklearn
+class TestSummaryCleanup:
+    def test_noise_removed(self):
+        from docingest.services.community_detection import _extractive_summary
+
+        text = (
+            "# Chapter 1: Part I: Foundations of Agentic AI\n\n"
+            "Few-Shot Prompting:  Guiding with Examples\t48**\n"
+            "Few-Shot Prompting: Guiding with Examples 48\n"
+            "Introduction ........ 7\n\n"
+            "```json\n{\"name\": \"planner\", \"steps\": [\"a\", \"b\"]}\n```\n\n"
+            "| a | b |\n| - | - |\n\n"
+            "**Agents** use `tools` to act on the world around them. "
+            "Planning lets an agent break a goal into smaller steps. "
+            "Memory stores earlier observations for later reasoning. "
+            "Feedback loops help an agent correct its mistakes over time. "
+            "Evaluation measures how reliably an agent completes tasks. "
+            "Safety checks limit what an agent is allowed to do."
+        )
+        result = _extractive_summary([text], max_sentences=20)
+        for bad in ["#", "48**", "{", "```", "|", "**", "`", "Few-Shot", "planner"]:
+            assert bad not in result
+        assert "Agents use tools to act on the world around them." in result
+
+    def test_unterminated_fence_and_links(self):
+        from docingest.services.community_detection import _extractive_summary
+
+        text = (
+            "See [the docs](https://x.y) for more about how agents use tools safely.\n\n"
+            "```python\nprint('hi there friend')\n"
+        )
+        result = _extractive_summary([text], max_sentences=5)
+        assert "print" not in result
+        assert "[" not in result and "](" not in result
+        assert "the docs" in result
 
 
 # ---------------------------------------------------------------------------

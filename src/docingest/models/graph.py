@@ -55,6 +55,8 @@ class Community(BaseModel):
     title: str = ""
     summary: str = ""
     entity_ids: list[str] = Field(default_factory=list)
+    entity_count: int = 0
+    build_id: str | None = None
     parent_community_id: str | None = None
     child_community_ids: list[str] = Field(default_factory=list)
     summary_embedding: list[float] | None = None
