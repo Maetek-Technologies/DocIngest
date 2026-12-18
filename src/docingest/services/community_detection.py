@@ -110,7 +110,7 @@ async def build_communities(
             entity_ids = [str(e["_id"]) for e in member_entities]
 
             # Deterministic title from top entities
-            title = _generate_community_title(member_entities, level)
+            title = _generate_community_title(member_entities)
 
             # Collect unique chunk_ids, capped
             all_chunk_ids: set[str] = set()
@@ -275,54 +275,165 @@ def _detect_communities_multi_resolution(
     return results
 
 
+_FENCE_RE = re.compile(r"(```|~~~).*?(?:\1|\Z)", re.DOTALL)
+_HEADING_LINE_RE = re.compile(r"^#{1,6}(\s|$)")
+_TOC_LINE_RE = re.compile(r"(?:\.{3,}|\u2026|\t|\s)\s*\d{1,4}[*_\s]*$")
+_JSONISH_LINE_RE = re.compile(r'^(?:[\[\]{}(),]|"[^"]*"\s*:)')
+_IMAGE_RE = re.compile(r"!\[[^\]]*\]\([^)]*\)")
+_LINK_RE = re.compile(r"\[([^\]]+)\]\([^)]*\)")
+_HTML_TAG_RE = re.compile(r"<[^>]+>")
+_LIST_MARKER_RE = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s+")
+_QUOTE_RE = re.compile(r"^\s*>\s*")
+_SENTENCE_END_RE = re.compile(r"[.!?][\"')\]]?$")
+
+
+def _clean_markdown_line(line: str) -> str:
+    """Strip markdown syntax from a single line, leaving plain text."""
+    line = _IMAGE_RE.sub("", line)
+    line = _LINK_RE.sub(r"\1", line)
+    line = _HTML_TAG_RE.sub("", line)
+    line = _LIST_MARKER_RE.sub("", line)
+    line = _QUOTE_RE.sub("", line)
+    line = line.replace("`", "").replace("*", "").replace("__", "")
+    return re.sub(r"\s+", " ", line).strip()
+
+
+def _is_non_prose_line(line: str) -> bool:
+    stripped = line.strip()
+    if (
+        _HEADING_LINE_RE.match(stripped)
+        or _TOC_LINE_RE.search(stripped)
+        or _JSONISH_LINE_RE.match(stripped)
+        or stripped.startswith("|")
+    ):
+        return True
+    non_space = [c for c in stripped if not c.isspace()]
+    letters = sum(1 for c in non_space if c.isalpha())
+    return bool(non_space) and letters / len(non_space) < 0.6
+
+
+def _prose_paragraphs(text: str) -> list[str]:
+    """Return cleaned prose paragraphs, dropping headings, TOC lines, code, JSON, tables."""
+    text = _FENCE_RE.sub("\n", text)
+    paragraphs: list[str] = []
+    current: list[str] = []
+
+    def flush() -> None:
+        if current:
+            joined = " ".join(current).strip()
+            if joined:
+                paragraphs.append(joined)
+            current.clear()
+
+    for raw in text.splitlines():
+        if not raw.strip():
+            flush()
+            continue
+        if _is_non_prose_line(raw):
+            flush()
+            continue
+        cleaned = _clean_markdown_line(raw)
+        if cleaned:
+            current.append(cleaned)
+    flush()
+    return paragraphs
+
+
+def _is_prose_sentence(s: str) -> bool:
+    return len(s) > 20 and len(s.split()) >= 5 and bool(_SENTENCE_END_RE.search(s))
+
+
 def _extractive_summary(texts: list[str], max_sentences: int = 5) -> str:
     """Generate an extractive summary from texts using TF-IDF sentence scoring.
 
-    Splits all texts into sentences, scores by mean TF-IDF value,
-    and returns the top-k sentences in their original order.
+    Only prose is considered: markdown headings, table-of-contents lines, code
+    blocks, JSON and table rows are dropped and markdown symbols stripped. The
+    top-k sentences are returned in their original order.
     """
-    # Split into sentences
+    paragraphs: list[str] = []
     sentences: list[str] = []
     for text in texts:
-        sents = re.split(r"(?<=[.!?])\s+", text.strip())
-        for s in sents:
-            s = s.strip()
-            if len(s) > 20:  # skip very short fragments
-                sentences.append(s)
+        for para in _prose_paragraphs(text):
+            paragraphs.append(para)
+            for s in re.split(r"(?<=[.!?])\s+", para):
+                s = s.strip()
+                if _is_prose_sentence(s):
+                    sentences.append(s)
 
     if not sentences:
-        return " ".join(texts)[:500] if texts else ""
+        return " ".join(paragraphs)[:500] if paragraphs else ""
 
     if len(sentences) <= max_sentences:
         return " ".join(sentences)
 
-    # Compute TF-IDF scores
     vectorizer = TfidfVectorizer(stop_words="english", max_features=5000)
     tfidf_matrix = vectorizer.fit_transform(sentences)
-
-    # Score each sentence by mean TF-IDF value across its terms
     scores = np.asarray(tfidf_matrix.mean(axis=1)).flatten()
 
-    # Select top-k indices, then sort by original order for coherence
     top_indices = np.argsort(scores)[-max_sentences:]
     top_indices = sorted(top_indices)
 
     return " ".join(sentences[i] for i in top_indices)
 
 
-def _generate_community_title(member_entities: list[dict[str, Any]], level: int) -> str:
-    """Generate a deterministic title from top entities by mention_count.
+_HEADING_NAME_RE = re.compile(
+    r"^(?:chapter|part|section|appendix|figure|fig\.?|table|page|volume|vol\.?|book"
+    r"|lesson|unit|module|step)\s+(?:\d+(?:\.\d+)*|[ivxlcdm]+|[a-z])\b",
+    re.IGNORECASE,
+)
+_STRUCTURE_NAMES = frozenset({
+    "contents", "table of contents", "index", "preface", "foreword", "introduction",
+    "acknowledgments", "acknowledgements", "bibliography", "references", "glossary",
+    "appendix", "epilogue", "prologue", "conclusion", "summary", "chapter", "part",
+    "section", "notes",
+})
+_NUMBER_RE = re.compile(r"^\d+(?:[.,]\d+)*$")
 
-    Format: 'L{level}: Entity1, Entity2, Entity3'
-    Deterministic for upsert deduplication.
-    """
-    sorted_ents = sorted(
-        member_entities,
-        key=lambda e: e.get("mention_count", 0),
-        reverse=True,
+
+def _is_heading_like(name: str) -> bool:
+    """True for names such as 'Chapter 16', 'Part I', 'Contents' or plain numbers."""
+    n = name.strip()
+    return bool(
+        _HEADING_NAME_RE.match(n) or n.casefold() in _STRUCTURE_NAMES or _NUMBER_RE.match(n)
     )
-    top_names = [e.get("name", "unknown") for e in sorted_ents[:3]]
-    return f"L{level}: {', '.join(top_names)}"
+
+
+def _generate_community_title(member_entities: list[dict[str, Any]]) -> str:
+    """Generate a deterministic title from the top three member names.
+
+    Members are ranked by document count, then passage count, then name.
+    mention_count is deliberately not used because it drifts across rebuilds.
+    Dates and heading-like names are skipped unless nothing else is left.
+    """
+
+    def key(e: dict[str, Any]) -> tuple[int, int, str, str]:
+        name = e.get("name", "") or ""
+        return (
+            -len(e.get("doc_ids") or []),
+            -len(e.get("chunk_ids") or []),
+            name.casefold(),
+            name,
+        )
+
+    named = [e for e in member_entities if (e.get("name") or "").strip()]
+    candidates = [
+        e for e in named
+        if e.get("entity_type") != "date" and not _is_heading_like(e["name"])
+    ]
+    if not candidates:
+        candidates = named
+
+    names: list[str] = []
+    seen: set[str] = set()
+    for e in sorted(candidates, key=key):
+        name = e["name"].strip()
+        if name.casefold() in seen:
+            continue
+        seen.add(name.casefold())
+        names.append(name)
+        if len(names) == 3:
+            break
+    return ", ".join(names) if names else "Untitled community"
 
 
 async def _fetch_chunk_texts(
