@@ -2,8 +2,8 @@
 
 **Current milestone:** v1.1 Graph Frontend
 **Last updated:** 2026-12-18
-**In progress:** Retry with backoff for AI relationship extraction, in review
-**Next:** Rebuild all graphs from the web UI, then Phase 19 (Community Browser)
+**In progress:** Rebuild all graphs from the web UI, in review
+**Next:** Phase 19 (Community Browser)
 
 ---
 
@@ -81,8 +81,8 @@ Work shipped directly through PRs, without a GSD phase.
   - [x] Web UI mode selector + `GET /v1/search/config` (#29, merged 2026-12-17)
 - [x] **Web UI fixes from local testing** - Report a rejected API key instead of "No documents found", make Test Connection check the key, show remaining timestamps in local time (#31, merged 2026-12-17)
 - [x] **AI relationship extraction** - spaCy's verb-based relationships found 5 links in 300 passages. Adds same-sentence co-occurrence links as the default, and an optional AI model on any OpenAI-compatible server (vLLM, Ollama, OpenRouter) chosen on a new admin Graph Settings page with a model list loaded from the server (#33, merged 2026-12-17)
-- [ ] **Retry with backoff for AI relationship extraction** - Retry rate-limited (429) and temporary server errors with backoff, honoring `Retry-After`, so hosted providers such as OpenRouter work at scale instead of passages silently falling back to co-occurrence links (branch `feat/llm-retry`, in review)
-- [ ] **Rebuild all graphs from the web UI** - One action that re-queues the graph build for every complete document, e.g. after changing the relationship model (planned)
+- [x] **Retry with backoff for AI relationship extraction** - Retry rate-limited (429) and temporary server errors with backoff, honoring `Retry-After`, so hosted providers such as OpenRouter work at scale instead of passages silently falling back to co-occurrence links (#34, merged 2026-12-18)
+- [ ] **Rebuild all graphs from the web UI** - A "Rebuild all graphs" button on the Documents page re-queues the graph build for every complete document, e.g. after changing the relationship model. Waiting documents show as "queued" so a long queue isn't mistaken for a stalled build (branch `feat/rebuild-all-graphs`, in review)
 
 Cloud/enterprise tier (metering, SSO/SAML, audit logs, SOC2, HA/K8s) is tracked separately as the paid layer, not part of the OSS core.
 
@@ -196,5 +196,5 @@ Plans:
 | Hybrid search: ingest + API                | #27-#28   | Complete    | 2026-12-15 |
 | Hybrid search: web UI                      | #29       | Complete    | 2026-12-17 |
 | AI relationship extraction                 | #33       | Complete    | 2026-12-17 |
-| Retry with backoff (AI relationships)      | -         | In review   | -          |
-| Rebuild all graphs from the web UI         | -         | Planned     | -          |
+| Retry with backoff (AI relationships)      | #34       | Complete    | 2026-12-18 |
+| Rebuild all graphs from the web UI         | -         | In review   | -          |

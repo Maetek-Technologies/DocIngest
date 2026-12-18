@@ -6,6 +6,7 @@ const BADGES: Record<
   NonNullable<GraphStatus>,
   { label: string; colorScheme: string }
 > = {
+  queued: { label: "queued", colorScheme: "purple" },
   building: { label: "building", colorScheme: "blue" },
   complete: { label: "built", colorScheme: "green" },
   failed: { label: "failed", colorScheme: "red" },

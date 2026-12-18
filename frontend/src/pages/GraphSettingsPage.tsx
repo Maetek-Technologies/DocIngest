@@ -1,5 +1,6 @@
-import { Alert, AlertIcon, Box, Spinner } from "@chakra-ui/react";
+import { Alert, AlertIcon, Box, Spinner, Text } from "@chakra-ui/react";
 import { useQuery } from "@tanstack/react-query";
+import { Link } from "react-router-dom";
 import { getRelationshipSettings } from "../api/graphSettings";
 import RelationshipSettingsForm from "../components/graph/RelationshipSettingsForm";
 import { useAppConfig } from "../hooks/useAppConfig";
@@ -35,6 +36,15 @@ export default function GraphSettingsPage() {
   return (
     <Box className="max-w-2xl">
       <RelationshipSettingsForm saved={data} />
+      <Text mt={4} fontSize="sm" color="gray.600">
+        New settings apply to graphs built from now on. To apply them to
+        documents you already have, use <strong>Rebuild all graphs</strong> on
+        the{" "}
+        <Link to="/documents" className="underline">
+          Documents
+        </Link>{" "}
+        page.
+      </Text>
     </Box>
   );
 }

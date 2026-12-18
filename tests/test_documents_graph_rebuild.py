@@ -1,4 +1,4 @@
-"""Tests for POST /v1/documents/{id}/graph/rebuild and the graph reset on reprocess."""
+"""Tests for the graph rebuild routes and the graph reset on reprocess."""
 
 import asyncio
 import os
@@ -98,7 +98,7 @@ async def _expect(status, doc_id, tenant=TENANT):
 async def test_rebuild_queues_job_and_clears_errors(db, pool):
     doc_id = await _seed(db, **FAILED)
     res = await _rebuild(doc_id)
-    assert (res.id, res.graph_status) == (doc_id, "building")
+    assert (res.id, res.graph_status) == (doc_id, "queued")
     assert pool.jobs == [
         (
             "build_graph",
@@ -111,7 +111,7 @@ async def test_rebuild_queues_job_and_clears_errors(db, pool):
         )
     ]
     doc = await get_document(db, doc_id, "test-tenant")
-    assert doc["graph_status"] == "building"
+    assert doc["graph_status"] == "queued"
     assert doc["error"] is doc["error_type"] is doc["error_stage"] is None
 
 
@@ -132,15 +132,22 @@ async def test_unfinished_document_is_409(db, pool):
     assert pool.jobs == []
 
 
-async def test_build_in_progress_is_409(db, pool):
-    doc_id = await _seed(db, graph_status="building", updated_at=datetime.now(UTC))
+@pytest.mark.parametrize(
+    ("graph_status", "age"),
+    [("building", timedelta(minutes=29)), ("queued", timedelta(hours=23))],
+)
+async def test_build_in_progress_is_409(db, pool, graph_status, age):
+    doc_id = await _seed(db, graph_status=graph_status, updated_at=datetime.now(UTC) - age)
     await _expect(409, doc_id)
     assert pool.jobs == []
 
 
-async def test_stalled_build_can_be_rebuilt(db, pool):
-    stale = datetime.now(UTC) - timedelta(minutes=31)
-    doc_id = await _seed(db, graph_status="building", updated_at=stale)
+@pytest.mark.parametrize(
+    ("graph_status", "age"),
+    [("building", timedelta(minutes=31)), ("queued", timedelta(hours=25))],
+)
+async def test_stalled_build_can_be_rebuilt(db, pool, graph_status, age):
+    doc_id = await _seed(db, graph_status=graph_status, updated_at=datetime.now(UTC) - age)
     await _rebuild(doc_id)
     assert len(pool.jobs) == 1
 
@@ -187,3 +194,73 @@ async def test_reprocess_resets_graph_fields(db):
     assert (doc["entity_count"], doc["relationship_count"]) == (0, 0)
     for field in ("graph_status", "graph_built_at", "error", "error_type", "error_stage"):
         assert doc[field] is None
+
+
+# --- POST /v1/documents/graph/rebuild ---
+
+
+async def _rebuild_all(tenant=TENANT):
+    return await route.rebuild_all_graphs(request=REQUEST, tenant=tenant)
+
+
+async def test_rebuild_all_queues_complete_documents(db, pool):
+    built = await _seed(db, graph_status="complete")
+    failed = await _seed(db, **FAILED)
+    never = await _seed(db)
+    running = await _seed(db, graph_status="building", updated_at=datetime.now(UTC))
+    waiting = await _seed(db, graph_status="queued", updated_at=datetime.now(UTC))
+    await _seed(db, status="chunking")
+    await _seed(db, status="failed")
+    other = await _seed(db)
+    await db.documents.update_one({"_id": ObjectId(other)}, {"$set": {"tenant_id": "x"}})
+
+    res = await _rebuild_all()
+
+    assert (res.queued, res.in_progress, res.not_ready) == (3, 2, 2)
+    assert sorted(kw["doc_id"] for _, kw in pool.jobs) == sorted([built, failed, never])
+    assert {kw["tenant_id"] for _, kw in pool.jobs} == {"test-tenant"}
+    for doc_id in (built, failed, never):
+        doc = await get_document(db, doc_id, "test-tenant")
+        assert doc["graph_status"] == "queued"
+        assert doc["error"] is None
+    assert (await get_document(db, running, "test-tenant"))["graph_status"] == "building"
+    assert (await get_document(db, waiting, "test-tenant"))["graph_status"] == "queued"
+
+
+async def test_rebuild_all_twice_queues_once(db, pool):
+    await _seed(db)
+    await _seed(db)
+    first = await _rebuild_all()
+    second = await _rebuild_all()
+    assert (first.queued, second.queued, second.in_progress) == (2, 0, 2)
+    assert len(pool.jobs) == 2
+
+
+async def test_rebuild_all_with_no_documents(db, pool):
+    res = await _rebuild_all()
+    assert (res.queued, res.in_progress, res.not_ready) == (0, 0, 0)
+
+
+async def test_rebuild_all_stops_when_queue_is_down(db, pool):
+    pool.fail = True
+    first = await _seed(db)
+    second = await _seed(db)
+    with pytest.raises(HTTPException) as exc:
+        await _rebuild_all()
+    assert exc.value.status_code == 503
+    assert "0 queued" in exc.value.detail
+    assert (await get_document(db, first, "test-tenant"))["graph_status"] == "failed"
+    assert (await get_document(db, second, "test-tenant")).get("graph_status") is None
+
+
+async def test_rebuild_all_disabled_graph_is_403(db, pool, monkeypatch):
+    monkeypatch.setattr(settings, "graph_rag_enabled", False)
+    await _seed(db)
+    with pytest.raises(HTTPException) as exc:
+        await _rebuild_all()
+    assert exc.value.status_code == 403
+    assert pool.jobs == []
+
+
+async def test_rebuild_all_needs_ingest_scope():
+    assert route.rebuild_all_graphs.__annotations__["tenant"] == IngestScope

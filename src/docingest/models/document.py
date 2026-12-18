@@ -52,7 +52,7 @@ class Document(BaseModel):
     error_type: str | None = None
     error_stage: str | None = None
     chunk_count: int = 0
-    graph_status: str | None = None  # None | "building" | "complete" | "failed"
+    graph_status: str | None = None  # None | "queued" | "building" | "complete" | "failed"
     entity_count: int = 0
     relationship_count: int = 0
     graph_built_at: datetime | None = None

@@ -137,6 +137,7 @@ DocIngest uses two auth mechanisms: **API keys** (`X-API-Key` header) for docume
 | `POST` | `/v1/graph/communities/rebuild` | Rebuild communities (Leiden) |
 | `POST` | `/v1/graph/search` | Semantic search over community summaries |
 | `POST` | `/v1/documents/{id}/graph/rebuild` | Rebuild one document's graph |
+| `POST` | `/v1/documents/graph/rebuild` | Rebuild the graph of every processed document |
 
 **Auth & admin** (JWT): `/v1/auth/*` (login, bootstrap, `/me`, user CRUD) and `/v1/admin/*` (application logs, API-key management).
 
@@ -195,7 +196,7 @@ arq docingest.workers.graph_builder.WorkerSettings
 
 Then explore the graph via `GET /v1/graph/entities`, `GET /v1/graph/communities`, and `POST /v1/graph/communities/rebuild`. See [CLAUDE.md](CLAUDE.md#graph-rag-optional-feature) for tuning knobs.
 
-**AI relationship extraction (optional):** in the web UI, open **Admin → Graph Settings**, enter the address of any OpenAI-compatible server (vLLM, Ollama, OpenRouter, …) and an API key if it needs one, click **Load models** to pick a model, then **Test** and **Save**. Rebuild a document's graph to use it. The model reads each passage and names how its entities relate; answers that name unknown entities or quote text not in the passage are dropped. Rate limits and temporary server errors are retried with backoff, so hosted providers work on large libraries. Passage text is sent to that server, so pick a hosted service only if that's acceptable for your documents. Large documents can take hours; raise `GRAPH_JOB_TIMEOUT_SECONDS` if needed.
+**AI relationship extraction (optional):** in the web UI, open **Admin → Graph Settings**, enter the address of any OpenAI-compatible server (vLLM, Ollama, OpenRouter, …) and an API key if it needs one, click **Load models** to pick a model, then **Test** and **Save**. To use it on documents you already have, click **Rebuild all graphs** on the Documents page (or rebuild one document's graph). The model reads each passage and names how its entities relate; answers that name unknown entities or quote text not in the passage are dropped. Rate limits and temporary server errors are retried with backoff, so hosted providers work on large libraries. Passage text is sent to that server, so pick a hosted service only if that's acceptable for your documents. Large documents can take hours; raise `GRAPH_JOB_TIMEOUT_SECONDS` if needed.
 
 ## MCP & CLI
 

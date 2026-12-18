@@ -20,14 +20,14 @@ progress:
 See: .planning/PROJECT.md (updated 2026-04-17)
 
 **Core value:** Documents go in, searchable vectorized chunks come out — reliably and tenant-isolated.
-**Current focus:** Retry with backoff (in review), then rebuild all graphs from the web UI, then Phase 19 — community-browser
+**Current focus:** Rebuild all graphs from the web UI (in review), then Phase 19 — community-browser
 
 ## Current Position
 
 Phase: 18
 Plan: 1 of 1 built
-Status: Phase 18 complete (#32). AI relationship extraction merged (#33). Retry with backoff in review (branch `feat/llm-retry`).
-Last activity: 2026-12-18 — retry with backoff built, in review; local graphs rebuilt with Qwen; 2026-12-17 — phase 18 merged (#32); AI relationship extraction merged (#33); phase 17 merged; web UI fixes merged (#31); hybrid search web UI merged (work outside numbered phases is listed in ROADMAP.md)
+Status: Phase 18 complete (#32). AI relationship extraction merged (#33). Retry with backoff merged (#34). Rebuild all graphs from the web UI in review (branch `feat/rebuild-all-graphs`).
+Last activity: 2026-12-18 — rebuild all graphs from the web UI built, in review; retry with backoff merged (#34); local graphs rebuilt with Qwen; 2026-12-17 — phase 18 merged (#32); AI relationship extraction merged (#33); phase 17 merged; web UI fixes merged (#31); hybrid search web UI merged (work outside numbered phases is listed in ROADMAP.md)
 
 Progress: [######----] 3/5 phases complete
 
@@ -68,4 +68,4 @@ None.
 
 Last session: 2026-12-18
 Stopped at: AI relationship extraction merged (#33)
-Resume with: merge the retry-with-backoff PR, build "rebuild all graphs" in the web UI, then `/gsd:discuss-phase 19`. Local graphs were rebuilt with Qwen on 2026-12-17 (11,726 relationships; 4,012 of 5,498 entities linked) and communities rebuilt (2,161).
+Resume with: merge the rebuild-all-graphs PR, then `/gsd:discuss-phase 19`. Local graphs were rebuilt with Qwen on 2026-12-17 (11,726 relationships; 4,012 of 5,498 entities linked) and communities rebuilt (2,161).
