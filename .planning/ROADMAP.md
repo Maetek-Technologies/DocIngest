@@ -2,7 +2,7 @@
 
 **Current milestone:** v1.1 Graph Frontend
 **Last updated:** 2026-12-18
-**In progress:** Phase 19 (Community Browser), in review
+**In progress:** none
 **Next:** Phase 20 (Graph-Aware Search)
 
 ---
@@ -58,7 +58,7 @@ Full detail: [milestones/v1.0.1-ROADMAP.md](milestones/v1.0.1-ROADMAP.md)
 - [x] **Phase 16: Graph Frontend APIs** - New backend endpoints for entity list/filter/search/detail, community list/detail, and graph-aware search (completed 2026-04-17)
 - [x] **Phase 17: Document Graph Status** - Surface per-document graph build metadata (status badge, entity/relationship counts, last-built timestamp) in document list and detail views, with per-document rebuild (#30, completed 2026-12-17)
 - [x] **Phase 18: Entity Explorer** - New /entities page with paginated table, type filter, name search, and entity detail panel (#32, completed 2026-12-17)
-- [ ] **Phase 19: Community Browser** - New /communities page with hierarchical view, community detail panel, and rebuild action (in review)
+- [x] **Phase 19: Community Browser** - New /communities page with hierarchical view, community detail panel, and rebuild action (#36, completed 2026-12-18)
 - [ ] **Phase 20: Graph-Aware Search** - Extend search page with community context toggle that surfaces top matching communities above chunk results
 
 ### v1.2 Product Completeness (Phases 21+) — proposed
@@ -146,7 +146,7 @@ Plans:
   2. User can expand a parent community row to reveal child communities at finer resolution levels (hierarchical nesting)
   3. Clicking a community opens a detail panel showing the full summary, resolution level, and a list of member entities with links to their entity detail
   4. A "Rebuild communities" button triggers `POST /v1/graph/communities/rebuild`; the UI shows a loading state during the request and a success toast with rebuild stats when complete; the last-rebuild timestamp is displayed
-**Plans:** 4/4 plans built (in review)
+**Plans:** 4/4 plans complete (#36)
 Plans:
 - [x] 19-01-PLAN.md — Clean community titles and summaries; build-scoped storage so a rebuild replaces the old set
 - [x] 19-02-PLAN.md — Background rebuild job, status endpoint, list sort/size filter/children, detail parent and children
@@ -189,7 +189,7 @@ Plans:
 | 16. Graph Frontend APIs                    | v1.1      | 1/1 | Complete    | 2026-04-17 |
 | 17. Document Graph Status                  | v1.1      | 2/2   | Complete    | 2026-12-17 |
 | 18. Entity Explorer                        | v1.1      | 1/1   | Complete    | 2026-12-17 |
-| 19. Community Browser                      | v1.1      | 4/4   | In review   | -          |
+| 19. Community Browser                      | v1.1      | 4/4   | Complete    | 2026-12-18 |
 | 20. Graph-Aware Search                     | v1.1      | 0/TBD | Not started | -          |
 | 21. Connector Framework                    | v1.2      | 0/TBD | Not started | -          |
 
