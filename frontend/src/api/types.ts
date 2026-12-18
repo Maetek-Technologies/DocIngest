@@ -360,3 +360,71 @@ export interface RelationshipTestResult {
   elapsed_ms: number;
   sample_text: string;
 }
+
+export interface CommunitySummary {
+  id: string;
+  level: number;
+  title: string;
+  summary: string;
+  entity_count: number;
+  child_count: number;
+  parent_community_id: string | null;
+  child_community_ids: string[];
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CommunityListParams {
+  page: number;
+  per_page: number;
+  level?: number;
+  parent_id?: string;
+  sort?: "title" | "size";
+  min_entities?: number;
+}
+
+export interface CommunityListResponse {
+  communities: CommunitySummary[];
+  total: number;
+  page: number;
+  per_page: number;
+}
+
+export interface CommunityRef {
+  id: string;
+  title: string;
+  level: number;
+  entity_count: number;
+}
+
+export interface CommunityDetail extends Omit<CommunitySummary, "child_count"> {
+  entity_ids: string[];
+  member_entities: EntitySummary[];
+  parent: CommunityRef | null;
+  children: CommunityRef[];
+}
+
+export type CommunityRebuildState =
+  | "never"
+  | "queued"
+  | "running"
+  | "complete"
+  | "failed";
+
+export interface CommunityRebuildStatus {
+  status: CommunityRebuildState;
+  requested_at: string | null;
+  started_at: string | null;
+  finished_at: string | null;
+  last_rebuilt_at: string | null;
+  last_stats: Record<string, number>;
+  error: string | null;
+  documents_changed: number;
+  can_rebuild: boolean;
+  cannot_rebuild_reason: string | null;
+}
+
+export interface CommunityRebuildQueued {
+  status: "queued";
+  build_id: string;
+}
