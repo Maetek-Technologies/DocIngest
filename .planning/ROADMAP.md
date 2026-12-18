@@ -3,7 +3,7 @@
 **Current milestone:** v1.2 Product Completeness (next release: 1.2)
 **Last updated:** 2026-12-18
 **In progress:** none
-**Next:** Phase 21 (Cleaner Entity Extraction), then Phase 22 (Connector Framework); not started
+**Next:** Phase 21 (Cleaner Entity Extraction), then Phase 22 (Connector Framework), then Phase 23 (Parallel Graph Builds); not started
 
 ---
 
@@ -12,7 +12,7 @@
 - ✅ **v1.0 MVP** — Phases 1-7 (shipped 2026-03-04)
 - ✅ **v1.0.1 Graph RAG Extension** — Phases 8-15 (shipped 2026-04-17)
 - ✅ **v1.1 Graph Frontend** — Phases 16-20 (shipped 2026-12-18 as release 1.1.0)
-- 📋 **v1.2 Product Completeness** — Phases 21+ (release 1.2; Phase 21 Cleaner Entity Extraction, Phase 22 Connector Framework, more proposed)
+- 📋 **v1.2 Product Completeness** — Phases 21+ (release 1.2; Phase 21 Cleaner Entity Extraction, Phase 22 Connector Framework, Phase 23 Parallel Graph Builds, more proposed)
 - 🚧 **Delivered outside numbered phases** — OSS launch, organizations, billing, hybrid search, AI relationship extraction (see below)
 
 ---
@@ -55,7 +55,8 @@ Full detail: [milestones/v1.0.1-ROADMAP.md](milestones/v1.0.1-ROADMAP.md)
 
 ### v1.1 Graph Frontend (Phases 16-20)
 
-- [x] **Phase 16: Graph Frontend APIs** - New backend endpoints for entity list/filter/search/detail, community list/detail, and graph-aware search (completed 2026-04-17)
+- [x] **Phase 16: Graph Frontend APIs** - New backend endpoints for entity list/filter/search/detail, community list/detail, and graph-aware search
+ (completed 2026-04-17)
 - [x] **Phase 17: Document Graph Status** - Surface per-document graph build metadata (status badge, entity/relationship counts, last-built timestamp) in document list and detail views, with per-document rebuild (#30, completed 2026-12-17)
 - [x] **Phase 18: Entity Explorer** - New /entities page with paginated table, type filter, name search, and entity detail panel (#32, completed 2026-12-17)
 - [x] **Phase 19: Community Browser** - New /communities page with hierarchical view, community detail panel, and rebuild action (#36, completed 2026-12-18)
@@ -67,6 +68,7 @@ Driven by the 2026-06-30 market/product evaluation (Outline → DocIngest → "M
 
 - [ ] **Phase 21: Cleaner Entity Extraction** - Stop table cells, markdown leftovers and record IDs from becoming entities, so community titles and community search matches are meaningful (found while testing Phase 20)
 - [ ] **Phase 22: Connector Framework** - Pluggable source connectors (S3, Web Crawl, Google Drive) feeding the existing ingest pipeline with incremental sync + deletion propagation — see [22-connector-framework/22-CONTEXT.md](phases/22-connector-framework/22-CONTEXT.md) (renumbered from Phase 21)
+- [ ] **Phase 23: Parallel Graph Builds for Large Documents** - Split one large document's graph build across several graph workers and merge the results, after per-stage timing and cheaper single-job speedups — see [23-parallel-graph-builds/23-CONTEXT.md](phases/23-parallel-graph-builds/23-CONTEXT.md)
 - [ ] _Proposed:_ Sub-5-min quickstart (slim/CPU image) · OCR / scanned PDFs · retrieval eval harness + published benchmark · LangChain/LlamaIndex retriever adapter + Python/TS SDK
 
 ### Delivered outside numbered phases
@@ -193,6 +195,16 @@ Plans:
 **Requirements**: CONN-01..CONN-15 — see [22-connector-framework/22-CONTEXT.md](phases/22-connector-framework/22-CONTEXT.md)
 **Plans:** 8 proposed (22-01..22-08, listed in the context file)
 
+### Phase 23: Parallel Graph Builds for Large Documents
+**Goal**: A large document's graph builds faster when more graph workers run, not only many documents at once
+**Depends on**: Phase 21 recommended first (both change `workers/graph_builder.py`)
+**Requirements**: TBD (defined at discuss-phase) — background, design and draft success criteria in [23-parallel-graph-builds/23-CONTEXT.md](phases/23-parallel-graph-builds/23-CONTEXT.md)
+**Background** (from a discussion about scaling the graph worker, 2026-12-18):
+  - Each document is one `build_graph` job, so extra graph workers speed up many documents but not one large one
+  - Per-chunk analysis (spaCy and AI relationship extraction) doesn't depend on other chunks, so it can be split across workers; entity resolution and upserts need the whole document
+**Approach**: (A) per-stage timing, (B) cheaper single-job wins (`nlp.pipe` batching, bulk MongoDB writes, `max_concurrency`), (C) fan-out/fan-in with batch jobs, a staging collection and a finalize job, for large documents only
+**Plans:** TBD
+
 ---
 
 ## Progress
@@ -221,6 +233,7 @@ Plans:
 | 20. Graph-Aware Search                     | v1.1      | 3/3   | Complete    | 2026-12-18 |
 | 21. Cleaner Entity Extraction              | v1.2      | 0/TBD | Not started | -          |
 | 22. Connector Framework                    | v1.2      | 0/TBD | Not started | -          |
+| 23. Parallel Graph Builds                  | v1.2      | 0/TBD | Not started | -          |
 
 | Outside numbered phases                    | PRs       | Status      | Completed  |
 |--------------------------------------------|-----------|-------------|------------|

@@ -20,7 +20,7 @@ progress:
 See: .planning/PROJECT.md (updated 2026-04-17)
 
 **Core value:** Documents go in, searchable vectorized chunks come out — reliably and tenant-isolated.
-**Current focus:** Release 1.2 — Phase 21 (Cleaner Entity Extraction), then Phase 22 (Connector Framework); not started
+**Current focus:** Release 1.2 — Phase 21 (Cleaner Entity Extraction), then Phase 22 (Connector Framework), then Phase 23 (Parallel Graph Builds); not started
 
 ## Current Position
 
@@ -55,6 +55,10 @@ All v1.0 MVP and v1.0.1 Graph RAG Extension decisions documented in PROJECT.md K
 - Frontend phases 18, 19, 20 all depend on Phase 16 landing
 - Graph UI is gated by the `graph_rag_enabled` flag from `GET /v1/config` (DOC-GRAPH-04); this replaced the original null check on graph_status
 - [Phase 16]: All 5 graph read routes in existing graph.py; inline Pydantic models; search_communities_by_embedding returns (score,dict) tuples; direct handler test calls require explicit int params for Query-defaulted params
+
+### Roadmap Evolution
+
+- Phase 23 added (2026-12-18): Parallel Graph Builds for Large Documents — split one large document's graph build across graph workers; context in `.planning/phases/23-parallel-graph-builds/23-CONTEXT.md`
 
 ### Pending Todos
 
