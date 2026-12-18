@@ -20,7 +20,7 @@ progress:
 See: .planning/PROJECT.md (updated 2026-04-17)
 
 **Core value:** Documents go in, searchable vectorized chunks come out — reliably and tenant-isolated.
-**Current focus:** Phase 21 (Connector Framework), not started
+**Current focus:** Release 1.2 — Phase 21 (Cleaner Entity Extraction), then Phase 22 (Connector Framework); not started
 
 ## Current Position
 
@@ -68,4 +68,4 @@ None.
 
 Last session: 2026-12-18
 Stopped at: release 1.1.0 published (#39, tag v1.1.0); v1.1 milestone shipped; GRAPH_SEARCH_MIN_SCORE is 0.61
-Resume with: make the five `docingest-*` GHCR packages public (org package settings) so the Helm chart and docs can pull them; then `/gsd:discuss-phase 21` (Connector Framework), or a phase for cleaner entity extraction. Candidate follow-up: cleaner entity extraction (table cells, `**` leftovers and record IDs become entities). Local graphs were rebuilt with Qwen on 2026-12-17 (11,726 relationships; 4,012 of 5,498 entities linked) and communities rebuilt (2,161); on 2026-12-18 communities rebuilt with the Phase 19 build (2,149).
+Resume with: make the five `docingest-*` GHCR packages public (org package settings) so the Helm chart and docs can pull them; then, when release 1.2 work starts, `/gsd:discuss-phase 21` (Cleaner Entity Extraction). Phase 22 is the Connector Framework (renumbered from 21 on 2026-12-18). Local graphs were rebuilt with Qwen on 2026-12-17 (11,726 relationships; 4,012 of 5,498 entities linked) and communities rebuilt (2,161); on 2026-12-18 communities rebuilt with the Phase 19 build (2,149).

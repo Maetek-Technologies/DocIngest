@@ -1,9 +1,9 @@
 # Roadmap: DocIngest
 
-**Current milestone:** v1.2 Product Completeness (proposed)
+**Current milestone:** v1.2 Product Completeness (next release: 1.2)
 **Last updated:** 2026-12-18
 **In progress:** none
-**Next:** Phase 21 (Connector Framework)
+**Next:** Phase 21 (Cleaner Entity Extraction), then Phase 22 (Connector Framework); not started
 
 ---
 
@@ -12,7 +12,7 @@
 - ✅ **v1.0 MVP** — Phases 1-7 (shipped 2026-03-04)
 - ✅ **v1.0.1 Graph RAG Extension** — Phases 8-15 (shipped 2026-04-17)
 - ✅ **v1.1 Graph Frontend** — Phases 16-20 (shipped 2026-12-18 as release 1.1.0)
-- 📋 **v1.2 Product Completeness** — Phases 21+ (proposed; from 2026-06-30 market/product evaluation)
+- 📋 **v1.2 Product Completeness** — Phases 21+ (release 1.2; Phase 21 Cleaner Entity Extraction, Phase 22 Connector Framework, more proposed)
 - 🚧 **Delivered outside numbered phases** — OSS launch, organizations, billing, hybrid search, AI relationship extraction (see below)
 
 ---
@@ -61,11 +61,12 @@ Full detail: [milestones/v1.0.1-ROADMAP.md](milestones/v1.0.1-ROADMAP.md)
 - [x] **Phase 19: Community Browser** - New /communities page with hierarchical view, community detail panel, and rebuild action (#36, completed 2026-12-18)
 - [x] **Phase 20: Graph-Aware Search** - Extend search page with community context toggle that surfaces top matching communities above chunk results (#38, completed 2026-12-18)
 
-### v1.2 Product Completeness (Phases 21+) — proposed
+### v1.2 Product Completeness (Phases 21+) — release 1.2, not started
 
 Driven by the 2026-06-30 market/product evaluation (Outline → DocIngest → "Market & Product Evaluation"). GTM decision: **open-core (Apache-2.0) + paid cloud**. Priority-ordered gap closure toward a launchable OSS product.
 
-- [ ] **Phase 21: Connector Framework** - Pluggable source connectors (S3, Web Crawl, Google Drive) feeding the existing ingest pipeline with incremental sync + deletion propagation — see [21-connector-framework/21-CONTEXT.md](phases/21-connector-framework/21-CONTEXT.md)
+- [ ] **Phase 21: Cleaner Entity Extraction** - Stop table cells, markdown leftovers and record IDs from becoming entities, so community titles and community search matches are meaningful (found while testing Phase 20)
+- [ ] **Phase 22: Connector Framework** - Pluggable source connectors (S3, Web Crawl, Google Drive) feeding the existing ingest pipeline with incremental sync + deletion propagation — see [22-connector-framework/22-CONTEXT.md](phases/22-connector-framework/22-CONTEXT.md) (renumbered from Phase 21)
 - [ ] _Proposed:_ Sub-5-min quickstart (slim/CPU image) · OCR / scanned PDFs · retrieval eval harness + published benchmark · LangChain/LlamaIndex retriever adapter + Python/TS SDK
 
 ### Delivered outside numbered phases
@@ -170,6 +171,28 @@ Plans:
 - [x] 20-03-PLAN.md — Docs, roadmap and live check with the user
 **UI hint**: yes
 
+### Phase 21: Cleaner Entity Extraction
+**Goal**: Only real names become entities, so community titles, community summaries and community matches on the Search page describe actual topics
+**Depends on**: Phase 20 (release 1.1)
+**Requirements**: TBD (defined at discuss-phase)
+**Background** (seen while testing Phase 20 on the local library, 2026-12-18):
+  - Table cells become entities and titles, e.g. "Harness Complexity        | Minimal"
+  - Markdown leftovers stay in names, e.g. "The Energy Reckoning**", "Chapter 27:"
+  - Record and invoice IDs become entities, e.g. "INV-2026-009", "ep_2026_03_30_7f3a", "fact_88231"; such communities can still score above `GRAPH_SEARCH_MIN_SCORE` (0.61), e.g. for "retrieval augmented generation"
+  - Author initials and citation fragments, e.g. "J., D., Wang"
+**Success Criteria** (what must be TRUE):
+  1. Entities extracted from tables, markdown formatting and ID-like tokens are dropped or cleaned before they are stored
+  2. After rebuilding graphs and communities, no community title contains a table separator (`|`), markdown symbols (`**`, `#`) or an ID-like token
+  3. Community search for the Phase 20 test queries returns topic communities rather than ID or table-fragment communities
+  4. Existing entities can be cleaned by rebuilding graphs (no manual database work)
+**Plans:** TBD
+
+### Phase 22: Connector Framework
+**Goal**: Pluggable source connectors (S3, Web Crawl, Google Drive) feed the existing ingest pipeline with incremental sync and deletion propagation
+**Depends on**: none (independent of Phase 21)
+**Requirements**: CONN-01..CONN-15 — see [22-connector-framework/22-CONTEXT.md](phases/22-connector-framework/22-CONTEXT.md)
+**Plans:** 8 proposed (22-01..22-08, listed in the context file)
+
 ---
 
 ## Progress
@@ -196,7 +219,8 @@ Plans:
 | 18. Entity Explorer                        | v1.1      | 1/1   | Complete    | 2026-12-17 |
 | 19. Community Browser                      | v1.1      | 4/4   | Complete    | 2026-12-18 |
 | 20. Graph-Aware Search                     | v1.1      | 3/3   | Complete    | 2026-12-18 |
-| 21. Connector Framework                    | v1.2      | 0/TBD | Not started | -          |
+| 21. Cleaner Entity Extraction              | v1.2      | 0/TBD | Not started | -          |
+| 22. Connector Framework                    | v1.2      | 0/TBD | Not started | -          |
 
 | Outside numbered phases                    | PRs       | Status      | Completed  |
 |--------------------------------------------|-----------|-------------|------------|
