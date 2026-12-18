@@ -195,7 +195,7 @@ arq docingest.workers.graph_builder.WorkerSettings
 
 Then explore the graph via `GET /v1/graph/entities`, `GET /v1/graph/communities`, and `POST /v1/graph/communities/rebuild`. See [CLAUDE.md](CLAUDE.md#graph-rag-optional-feature) for tuning knobs.
 
-**AI relationship extraction (optional):** in the web UI, open **Admin → Graph Settings**, enter the address of any OpenAI-compatible server (vLLM, Ollama, OpenRouter, …) and an API key if it needs one, click **Load models** to pick a model, then **Test** and **Save**. Rebuild a document's graph to use it. The model reads each passage and names how its entities relate; answers that name unknown entities or quote text not in the passage are dropped. Passage text is sent to that server, so pick a hosted service only if that's acceptable for your documents. Large documents can take hours; raise `GRAPH_JOB_TIMEOUT_SECONDS` if needed.
+**AI relationship extraction (optional):** in the web UI, open **Admin → Graph Settings**, enter the address of any OpenAI-compatible server (vLLM, Ollama, OpenRouter, …) and an API key if it needs one, click **Load models** to pick a model, then **Test** and **Save**. Rebuild a document's graph to use it. The model reads each passage and names how its entities relate; answers that name unknown entities or quote text not in the passage are dropped. Rate limits and temporary server errors are retried with backoff, so hosted providers work on large libraries. Passage text is sent to that server, so pick a hosted service only if that's acceptable for your documents. Large documents can take hours; raise `GRAPH_JOB_TIMEOUT_SECONDS` if needed.
 
 ## MCP & CLI
 

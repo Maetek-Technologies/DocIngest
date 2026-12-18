@@ -8,7 +8,10 @@ from __future__ import annotations
 
 import asyncio
 import json
+import random
 import re
+from datetime import UTC, datetime
+from email.utils import parsedate_to_datetime
 from typing import Any
 from urllib.parse import urlparse
 
@@ -25,6 +28,16 @@ MAX_RELATION_WORDS = 8
 # Share of the evidence's words that must appear in the passage. Models often shorten
 # quotes ("RSA" for "RSA encryption"), so an exact substring check rejects good answers.
 MIN_EVIDENCE_OVERLAP = 0.8
+
+# Rate limits, overload and brief outages. Hosted providers such as OpenRouter return these
+# routinely under load; retrying beats silently falling back to co-occurrence links.
+RETRYABLE_STATUS = frozenset({408, 429, 500, 502, 503, 504})
+BACKOFF_BASE_SECONDS = 2.0
+BACKOFF_MAX_SECONDS = 60.0
+# Longer Retry-After values (e.g. a daily quota) are not worth waiting for.
+MAX_RETRY_AFTER_SECONDS = 300.0
+# Patched in tests.
+_sleep = asyncio.sleep
 
 SYSTEM_PROMPT = (
     "You extract relationships for a knowledge graph. Use only the entities in the list, "
@@ -68,6 +81,8 @@ class RelationshipLLMSettings(BaseModel):
     max_concurrency: int = Field(4, ge=1, le=64)
     timeout_seconds: int = Field(300, ge=10, le=3600)
     max_tokens: int = Field(16000, ge=256, le=200_000)
+    # Extra attempts per passage after a rate limit or temporary server error.
+    max_retries: int = Field(5, ge=0, le=10)
 
     @property
     def ready(self) -> bool:
@@ -76,6 +91,44 @@ class RelationshipLLMSettings(BaseModel):
 
 class RelationshipLLMError(Exception):
     """The model server could not be reached or returned something unusable."""
+
+
+class RetryableLLMError(RelationshipLLMError):
+    """A failure worth retrying: rate limit, overload, or a dropped connection."""
+
+    def __init__(self, message: str, retry_after: float | None = None) -> None:
+        super().__init__(message)
+        self.retry_after = retry_after
+
+
+def parse_retry_after(value: str | None, now: datetime | None = None) -> float | None:
+    """Seconds to wait from a Retry-After header (seconds or an HTTP date)."""
+    if not value:
+        return None
+    value = value.strip()
+    try:
+        return max(0.0, float(value))
+    except ValueError:
+        pass
+    try:
+        when = parsedate_to_datetime(value)
+    except (TypeError, ValueError):
+        return None
+    if when.tzinfo is None:
+        when = when.replace(tzinfo=UTC)
+    return max(0.0, (when - (now or datetime.now(UTC))).total_seconds())
+
+
+def backoff_delay(attempt: int, retry_after: float | None = None) -> float | None:
+    """Seconds to wait before retry number ``attempt + 1``, or None to give up.
+
+    Honours the server's Retry-After when given; otherwise exponential backoff with
+    jitter, so requests that failed together don't all retry at the same moment.
+    """
+    if retry_after is not None:
+        return retry_after if retry_after <= MAX_RETRY_AFTER_SECONDS else None
+    ceiling = min(BACKOFF_MAX_SECONDS, BACKOFF_BASE_SECONDS * 2**attempt)
+    return ceiling / 2 + random.uniform(0, ceiling / 2)
 
 
 async def load_settings(db: AsyncIOMotorDatabase) -> RelationshipLLMSettings:
@@ -197,24 +250,97 @@ def validate(raw: list[dict], text: str, entity_names: list[str]) -> list[dict]:
     return kept
 
 
+def _body_error(body: Any) -> dict | None:
+    """An error reported inside a 200 response (OpenRouter does this mid-generation)."""
+    if not isinstance(body, dict):
+        return None
+    error = body.get("error")
+    if not error:
+        choices = body.get("choices")
+        if isinstance(choices, list) and choices and isinstance(choices[0], dict):
+            error = choices[0].get("error")
+    if not error:
+        return None
+    return error if isinstance(error, dict) else {"message": str(error)}
+
+
+async def _post_once(
+    client: httpx.AsyncClient, cfg: RelationshipLLMSettings, payload: dict
+) -> dict:
+    try:
+        response = await client.post(
+            _url(cfg.base_url, "/chat/completions"),
+            json=payload,
+            headers=_headers(cfg.api_key),
+            timeout=cfg.timeout_seconds,
+        )
+    except httpx.ReadTimeout as e:
+        # The model is slower than the timeout; asking again would just wait again.
+        raise RelationshipLLMError(f"Request timed out after {cfg.timeout_seconds}s") from e
+    except httpx.TransportError as e:
+        raise RetryableLLMError(f"Request failed: {e!r}") from e
+    if response.status_code in RETRYABLE_STATUS:
+        raise RetryableLLMError(
+            f"Server returned {response.status_code}",
+            parse_retry_after(response.headers.get("retry-after")),
+        )
+    if response.is_error:
+        raise RelationshipLLMError(
+            f"Server returned {response.status_code}: {response.text[:200]}"
+        )
+    try:
+        body = response.json()
+    except ValueError as e:
+        raise RelationshipLLMError(f"Answer was not JSON: {e}") from e
+    error = _body_error(body)
+    if error:
+        message = f"Server reported an error: {error.get('message') or error}"
+        if error.get("code") in RETRYABLE_STATUS:
+            raise RetryableLLMError(message)
+        raise RelationshipLLMError(message)
+    return body
+
+
+async def _post(
+    client: httpx.AsyncClient, cfg: RelationshipLLMSettings, payload: dict, retries: int
+) -> dict:
+    attempt = 0
+    while True:
+        try:
+            return await _post_once(client, cfg, payload)
+        except RetryableLLMError as e:
+            delay = backoff_delay(attempt, e.retry_after) if attempt < retries else None
+            if delay is None:
+                raise RelationshipLLMError(f"{e} (gave up after {attempt + 1} attempts)") from e
+            attempt += 1
+            log.info(
+                "relationship_llm_retry", attempt=attempt, delay=round(delay, 1), error=str(e)
+            )
+            await _sleep(delay)
+
+
 async def extract_relationships(
     client: httpx.AsyncClient,
     cfg: RelationshipLLMSettings,
     text: str,
     entity_names: list[str],
+    retries: int | None = None,
 ) -> list[dict]:
-    """Ask the model for relationships in one passage. Raises RelationshipLLMError."""
+    """Ask the model for relationships in one passage. Raises RelationshipLLMError.
+
+    Rate limits and temporary server errors are retried with backoff, ``retries`` times
+    (default ``cfg.max_retries``).
+    """
+    body = await _post(
+        client,
+        cfg,
+        build_request(cfg, text, entity_names),
+        cfg.max_retries if retries is None else retries,
+    )
     try:
-        response = await client.post(
-            _url(cfg.base_url, "/chat/completions"),
-            json=build_request(cfg, text, entity_names),
-            headers=_headers(cfg.api_key),
-            timeout=cfg.timeout_seconds,
-        )
-        response.raise_for_status()
-        choice = response.json()["choices"][0]
-    except (httpx.HTTPError, ValueError, KeyError, IndexError, TypeError) as e:
-        raise RelationshipLLMError(f"Request failed: {e}") from e
+        choice = body["choices"][0]
+    except (KeyError, IndexError, TypeError) as e:
+        raise RelationshipLLMError(f"Answer was not the expected JSON: {e}") from e
     if choice.get("finish_reason") not in (None, "stop"):
         raise RelationshipLLMError(f"Answer was cut off ({choice.get('finish_reason')})")
     try:

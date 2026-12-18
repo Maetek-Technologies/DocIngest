@@ -33,6 +33,18 @@ def _client(handler):
     return httpx.AsyncClient(transport=httpx.MockTransport(handler))
 
 
+@pytest.fixture(autouse=True)
+def sleeps(monkeypatch):
+    """Record backoff waits instead of sleeping."""
+    waited: list[float] = []
+
+    async def fake_sleep(seconds):
+        waited.append(seconds)
+
+    monkeypatch.setattr(llm, "_sleep", fake_sleep)
+    return waited
+
+
 @pytest.fixture()
 async def db(monkeypatch):
     monkeypatch.setattr(settings, "graph_rag_enabled", True)
@@ -129,6 +141,115 @@ async def test_extract_rejects_bad_answers(response):
     async with _client(lambda request: response) as client:
         with pytest.raises(llm.RelationshipLLMError):
             await llm.extract_relationships(client, VLLM, TEXT, NAMES)
+
+
+# --- Retries --------------------------------------------------------------
+
+GOOD = _answer([{"source": "Google", "relation": "invested in", "target": "Anthropic",
+                 "evidence": "Google invested in Anthropic"}])
+
+
+def _sequence(*responses):
+    """A handler that returns the given responses in order (or raises given exceptions)."""
+    calls = []
+
+    def handler(request):
+        item = responses[len(calls)]
+        calls.append(request)
+        if isinstance(item, Exception):
+            raise item
+        return item
+
+    return handler, calls
+
+
+async def _extract(handler, cfg=VLLM, **kwargs):
+    async with _client(handler) as client:
+        return await llm.extract_relationships(client, cfg, TEXT, NAMES, **kwargs)
+
+
+async def test_rate_limit_waits_for_retry_after_then_succeeds(sleeps):
+    handler, calls = _sequence(
+        httpx.Response(429, headers={"Retry-After": "7"}),
+        httpx.Response(503),
+        httpx.Response(200, json=GOOD),
+    )
+    found = await _extract(handler)
+    assert [r["target"] for r in found] == ["Anthropic"]
+    assert len(calls) == 3
+    assert sleeps[0] == 7.0
+    assert 1.0 <= sleeps[1] <= 4.0  # second wait: backoff with jitter
+
+
+async def test_gives_up_after_max_retries(sleeps):
+    cfg = VLLM.model_copy(update={"max_retries": 3})
+    handler, calls = _sequence(*[httpx.Response(502)] * 4)
+    with pytest.raises(llm.RelationshipLLMError, match="gave up after 4 attempts"):
+        await _extract(handler, cfg)
+    assert len(calls) == 4 and len(sleeps) == 3
+
+
+@pytest.mark.parametrize("response", [
+    httpx.Response(400, text="bad request"),
+    httpx.Response(401),
+    httpx.Response(200, json={"error": {"code": 402, "message": "Out of credits"}}),
+])
+async def test_permanent_errors_are_not_retried(response, sleeps):
+    handler, calls = _sequence(response)
+    with pytest.raises(llm.RelationshipLLMError):
+        await _extract(handler)
+    assert len(calls) == 1 and sleeps == []
+
+
+@pytest.mark.parametrize("error_body", [
+    # OpenRouter reports errors during generation inside a 200 response.
+    {"error": {"code": 429, "message": "Rate limit exceeded"}},
+    {"choices": [{"finish_reason": "error", "message": {"content": ""},
+                  "error": {"code": 502, "message": "Provider returned error"}}]},
+])
+async def test_errors_inside_a_200_response_are_retried(error_body, sleeps):
+    handler, calls = _sequence(httpx.Response(200, json=error_body), httpx.Response(200, json=GOOD))
+    assert await _extract(handler)
+    assert len(calls) == 2 and len(sleeps) == 1
+
+
+async def test_dropped_connection_is_retried_but_slow_model_is_not(sleeps):
+    handler, calls = _sequence(httpx.ConnectError("refused"), httpx.Response(200, json=GOOD))
+    assert await _extract(handler)
+    assert len(calls) == 2
+
+    handler, calls = _sequence(httpx.ReadTimeout("slow"))
+    with pytest.raises(llm.RelationshipLLMError, match="timed out"):
+        await _extract(handler)
+    assert len(calls) == 1
+
+
+async def test_retries_can_be_turned_off(sleeps):
+    handler, calls = _sequence(httpx.Response(429))
+    with pytest.raises(llm.RelationshipLLMError):
+        await _extract(handler, retries=0)
+    assert len(calls) == 1 and sleeps == []
+
+
+def test_parse_retry_after():
+    from datetime import UTC, datetime
+
+    now = datetime(2026, 12, 18, 12, 0, 0, tzinfo=UTC)
+    assert llm.parse_retry_after("12") == 12.0
+    assert llm.parse_retry_after("1.5") == 1.5
+    assert llm.parse_retry_after("Fri, 18 Dec 2026 12:00:30 GMT", now=now) == 30.0
+    assert llm.parse_retry_after("Fri, 18 Dec 2026 11:00:00 GMT", now=now) == 0.0
+    assert llm.parse_retry_after("soon") is None
+    assert llm.parse_retry_after(None) is None
+
+
+def test_backoff_grows_with_jitter_and_caps():
+    for attempt, ceiling in [(0, 2), (1, 4), (2, 8), (10, llm.BACKOFF_MAX_SECONDS)]:
+        delay = llm.backoff_delay(attempt)
+        assert ceiling / 2 <= delay <= ceiling
+    assert llm.backoff_delay(3, retry_after=20) == 20
+    # A long Retry-After (e.g. a daily quota) means give up, not wait for hours.
+    assert llm.backoff_delay(0, retry_after=3600) is None
 
 
 # --- Fallback -------------------------------------------------------------
@@ -234,6 +355,26 @@ async def test_models_route_uses_saved_key_only_for_the_same_server(db, monkeypa
     await routes.get_models(ADMIN, routes.ModelsRequest(base_url="http://llm:8000/v1"))
     await routes.get_models(ADMIN, routes.ModelsRequest(base_url="http://evil:1/v1"))
     assert calls == [("http://llm:8000/v1", "secret"), ("http://evil:1/v1", "")]
+
+
+async def test_retries_setting_round_trips_and_defaults(db):
+    # Settings saved before retries existed load with the default.
+    await db.app_settings.insert_one({"_id": llm.SETTINGS_ID, "enabled": False})
+    assert (await routes.get_relationship_settings(ADMIN)).max_retries == 5
+    saved = await routes.put_relationship_settings(ADMIN, _update(max_retries=2))
+    assert saved.max_retries == 2
+
+
+async def test_test_button_does_not_retry(db, monkeypatch):
+    seen = {}
+
+    async def fake_extract(client, cfg, text, names, retries=None):
+        seen["retries"] = retries
+        return []
+
+    monkeypatch.setattr(routes, "extract_relationships", fake_extract)
+    await routes.test_relationship_settings(ADMIN, _update())
+    assert seen["retries"] == 0
 
 
 async def test_routes_need_graph_features(db, monkeypatch):

@@ -335,6 +335,7 @@ export interface RelationshipSettings {
   max_concurrency: number;
   timeout_seconds: number;
   max_tokens: number;
+  max_retries: number;
   api_key_set: boolean;
 }
 
