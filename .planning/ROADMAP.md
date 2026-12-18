@@ -1,8 +1,8 @@
 # Roadmap: DocIngest
 
-**Current milestone:** v1.1 Graph Frontend
+**Current milestone:** v1.2 Product Completeness (proposed)
 **Last updated:** 2026-12-18
-**In progress:** Release 1.1.0 (v1.1 Graph Frontend milestone), in review
+**In progress:** none
 **Next:** Phase 21 (Connector Framework)
 
 ---
@@ -11,7 +11,7 @@
 
 - ✅ **v1.0 MVP** — Phases 1-7 (shipped 2026-03-04)
 - ✅ **v1.0.1 Graph RAG Extension** — Phases 8-15 (shipped 2026-04-17)
-- 🚧 **v1.1 Graph Frontend** — Phases 16-20 (all phases complete; release 1.1.0 in review)
+- ✅ **v1.1 Graph Frontend** — Phases 16-20 (shipped 2026-12-18 as release 1.1.0)
 - 📋 **v1.2 Product Completeness** — Phases 21+ (proposed; from 2026-06-30 market/product evaluation)
 - 🚧 **Delivered outside numbered phases** — OSS launch, organizations, billing, hybrid search, AI relationship extraction (see below)
 
@@ -83,7 +83,7 @@ Work shipped directly through PRs, without a GSD phase.
 - [x] **AI relationship extraction** - spaCy's verb-based relationships found 5 links in 300 passages. Adds same-sentence co-occurrence links as the default, and an optional AI model on any OpenAI-compatible server (vLLM, Ollama, OpenRouter) chosen on a new admin Graph Settings page with a model list loaded from the server (#33, merged 2026-12-17)
 - [x] **Retry with backoff for AI relationship extraction** - Retry rate-limited (429) and temporary server errors with backoff, honoring `Retry-After`, so hosted providers such as OpenRouter work at scale instead of passages silently falling back to co-occurrence links (#34, merged 2026-12-18)
 - [x] **Rebuild all graphs from the web UI** - A "Rebuild all graphs" button on the Documents page re-queues the graph build for every complete document, e.g. after changing the relationship model. Waiting documents show as "queued" so a long queue isn't mistaken for a stalled build (#35, merged 2026-12-18)
-- [ ] **Release 1.1.0** - Version 1.1.0 in the package, API, Helm chart and web UI sidebar (from package metadata, also in `GET /v1/config`); CHANGELOG and docs-site release notes; README "What's new in 1.1"; docs and chart links moved to the Maetek-Technologies repo and Pages site (branch `release/v1.1.0`, in review; tag `v1.1.0` and GitHub release after merge)
+- [x] **Release 1.1.0** - Version 1.1.0 in the package, API, Helm chart and web UI sidebar (from package metadata, also in `GET /v1/config`); CHANGELOG and docs-site release notes; README "What's new in 1.1"; docs and chart links moved to the Maetek-Technologies repo and Pages site (#39, tag `v1.1.0` and GitHub release published 2026-12-18)
 
 Cloud/enterprise tier (metering, SSO/SAML, audit logs, SOC2, HA/K8s) is tracked separately as the paid layer, not part of the OSS core.
 
@@ -208,4 +208,4 @@ Plans:
 | AI relationship extraction                 | #33       | Complete    | 2026-12-17 |
 | Retry with backoff (AI relationships)      | #34       | Complete    | 2026-12-18 |
 | Rebuild all graphs from the web UI         | #35       | Complete    | 2026-12-18 |
-| Release 1.1.0                              | -         | In review   | -          |
+| Release 1.1.0                              | #39       | Complete    | 2026-12-18 |
