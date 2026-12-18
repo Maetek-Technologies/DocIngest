@@ -36,6 +36,7 @@ class RelationshipSettingsResponse(BaseModel):
     max_concurrency: int
     timeout_seconds: int
     max_tokens: int
+    max_retries: int
     api_key_set: bool
 
 
@@ -48,6 +49,7 @@ class RelationshipSettingsUpdate(BaseModel):
     max_concurrency: int = Field(4, ge=1, le=64)
     timeout_seconds: int = Field(300, ge=10, le=3600)
     max_tokens: int = Field(16000, ge=256, le=200_000)
+    max_retries: int = Field(5, ge=0, le=10)
     # None keeps the saved key, "" removes it.
     api_key: str | None = None
 
@@ -146,7 +148,10 @@ async def test_relationship_settings(
     start = time.monotonic()
     try:
         async with httpx.AsyncClient() as client:
-            found = await extract_relationships(client, cfg, SAMPLE_TEXT, SAMPLE_ENTITIES)
+            # No retries: show a rate limit or outage now rather than after minutes of waiting.
+            found = await extract_relationships(
+                client, cfg, SAMPLE_TEXT, SAMPLE_ENTITIES, retries=0
+            )
     except RelationshipLLMError as e:
         raise HTTPException(status_code=502, detail=str(e)) from e
     return TestResponse(

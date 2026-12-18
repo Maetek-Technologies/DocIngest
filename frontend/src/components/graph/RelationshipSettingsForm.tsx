@@ -98,6 +98,7 @@ export default function RelationshipSettingsForm({
   const [concurrency, setConcurrency] = useState(saved.max_concurrency);
   const [timeout, setTimeoutSeconds] = useState(saved.timeout_seconds);
   const [maxTokens, setMaxTokens] = useState(saved.max_tokens);
+  const [maxRetries, setMaxRetries] = useState(saved.max_retries);
   const [extraBody, setExtraBody] = useState(
     Object.keys(saved.extra_body).length
       ? JSON.stringify(saved.extra_body, null, 2)
@@ -138,6 +139,7 @@ export default function RelationshipSettingsForm({
     max_concurrency: concurrency,
     timeout_seconds: timeout,
     max_tokens: maxTokens,
+    max_retries: maxRetries,
     api_key: keyForRequest(),
   });
 
@@ -358,6 +360,14 @@ export default function RelationshipSettingsForm({
                   min={10}
                   max={3600}
                   onChange={setTimeoutSeconds}
+                />
+                <NumberField
+                  label="Retries per passage"
+                  value={maxRetries}
+                  min={0}
+                  max={10}
+                  onChange={setMaxRetries}
+                  help="After a rate limit or a temporary server error, wait and try again. Test doesn't retry."
                 />
                 <NumberField
                   label="Maximum answer length (tokens)"
