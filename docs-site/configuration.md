@@ -44,5 +44,6 @@ All configuration is via environment variables, loaded through pydantic-settings
 | `ENTITY_CONFIDENCE_THRESHOLD` | `0.7` | Minimum entity confidence |
 | `MAX_ENTITIES_PER_CHUNK` | `50` | Cap on entities extracted per chunk |
 | `COMMUNITY_RESOLUTIONS` | `[0.1, 0.5, 1.0]` | Leiden resolution levels |
+| `GRAPH_SEARCH_MIN_SCORE` | `0.61` | Minimum similarity for community matches on the Search page (`filter_matches`) |
 
 See [Graph RAG](graph-rag.md) for details.

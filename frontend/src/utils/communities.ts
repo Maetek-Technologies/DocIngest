@@ -10,6 +10,10 @@ export function levelName(level: number): string {
 // Communities with fewer entities are hidden unless "Show all" is on.
 export const MIN_SHOWN_ENTITIES = 3;
 
+// Search page community context (Phase 20 D-01, D-10).
+export const COMMUNITY_MATCH_LIMIT = 3;
+export const COMMUNITY_MEMBER_PREVIEW = 8;
+
 export function isRebuildActive(status?: CommunityRebuildState): boolean {
   return status === "queued" || status === "running";
 }

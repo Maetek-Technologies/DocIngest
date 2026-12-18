@@ -14,6 +14,7 @@ import {
   SliderFilledTrack,
   SliderThumb,
   SliderTrack,
+  Switch,
   Text,
   VStack,
 } from "@chakra-ui/react";
@@ -24,12 +25,15 @@ interface SearchFormProps {
   isLoading: boolean;
   /** Undefined while loading or unavailable: the mode selector stays hidden. */
   config?: SearchConfig;
+  /** Shown only when provided (graph features on). */
+  communityContext?: { checked: boolean; onChange: (checked: boolean) => void };
 }
 
 export default function SearchForm({
   onSearch,
   isLoading,
   config,
+  communityContext,
 }: SearchFormProps) {
   const [query, setQuery] = useState("");
   const [limit, setLimit] = useState(10);
@@ -126,6 +130,23 @@ export default function SearchForm({
                   Rerank
                 </Checkbox>
               </Box>
+              {communityContext && (
+                <HStack className="pt-5" spacing={2}>
+                  <Switch
+                    id="include-community-context"
+                    size="sm"
+                    isChecked={communityContext.checked}
+                    onChange={(e) => communityContext.onChange(e.target.checked)}
+                  />
+                  <FormLabel
+                    htmlFor="include-community-context"
+                    mb={0}
+                    fontSize="sm"
+                  >
+                    Include community context
+                  </FormLabel>
+                </HStack>
+              )}
             </HStack>
             {hybridEnabled && mode === "hybrid" && (
               <Box maxW="400px">

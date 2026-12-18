@@ -2,7 +2,12 @@ import { Alert, AlertIcon, VStack } from "@chakra-ui/react";
 import { isAxiosError } from "axios";
 import { Link } from "react-router-dom";
 import { useApiKey } from "../contexts/ApiKeyContext";
+import { useAppConfig } from "../hooks/useAppConfig";
+import { useCommunitySearch } from "../hooks/useCommunities";
 import { useSearch, useSearchConfig } from "../hooks/useSearch";
+import { useStoredFlag } from "../hooks/useStoredFlag";
+import type { SearchRequest } from "../api/types";
+import CommunityMatches from "../components/search/CommunityMatches";
 import SearchForm from "../components/search/SearchForm";
 import SearchResults from "../components/search/SearchResults";
 
@@ -24,6 +29,19 @@ export default function SearchPage() {
   const { isSet } = useApiKey();
   const search = useSearch();
   const { data: config } = useSearchConfig(isSet);
+  const { graphRagEnabled } = useAppConfig();
+  const [includeCommunities, setIncludeCommunities] = useStoredFlag(
+    "docingest_include_community_context",
+    false
+  );
+  const communitySearch = useCommunitySearch();
+  const showCommunities = graphRagEnabled && includeCommunities;
+
+  const handleSearch = (request: SearchRequest) => {
+    search.mutate(request);
+    if (showCommunities) communitySearch.mutate(request.query);
+    else communitySearch.reset();
+  };
 
   if (!isSet) {
     return (
@@ -40,10 +58,22 @@ export default function SearchPage() {
   return (
     <VStack spacing={6} align="stretch">
       <SearchForm
-        onSearch={search.mutate}
+        onSearch={handleSearch}
         isLoading={search.isPending}
         config={config}
+        communityContext={
+          graphRagEnabled
+            ? { checked: includeCommunities, onChange: setIncludeCommunities }
+            : undefined
+        }
       />
+      {showCommunities && !communitySearch.isIdle && (
+        <CommunityMatches
+          isPending={communitySearch.isPending}
+          data={communitySearch.data}
+          error={communitySearch.error}
+        />
+      )}
       {search.data && (
         <SearchResults
           data={search.data}

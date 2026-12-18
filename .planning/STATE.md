@@ -3,7 +3,7 @@ gsd_state_version: 1.0
 milestone: v1.1
 milestone_name: Graph Frontend
 status: in_progress
-stopped_at: Phase 19 complete (#36)
+stopped_at: Phase 20 built, in review
 last_updated: "2026-12-17T00:00:00.000Z"
 last_activity: 2026-12-18
 progress:
@@ -20,13 +20,13 @@ progress:
 See: .planning/PROJECT.md (updated 2026-04-17)
 
 **Core value:** Documents go in, searchable vectorized chunks come out — reliably and tenant-isolated.
-**Current focus:** Phase 20 — graph-aware search (not started)
+**Current focus:** Phase 20 — graph-aware search (in review)
 
 ## Current Position
 
-Phase: 19
-Plan: 4 of 4 complete
-Status: Phase 19 (community browser) complete (#36). Phase 18 complete (#32). AI relationship extraction merged (#33). Retry with backoff merged (#34). Rebuild all graphs from the web UI merged (#35).
+Phase: 20
+Plan: 3 of 3 complete
+Status: Phase 20 (graph-aware search) built, in review. Phase 19 (community browser) complete (#36). Phase 18 complete (#32). AI relationship extraction merged (#33). Retry with backoff merged (#34). Rebuild all graphs from the web UI merged (#35).
 Last activity: 2026-12-18 — phase 19 community browser merged (#36); rebuild all graphs from the web UI merged (#35); retry with backoff merged (#34); local graphs rebuilt with Qwen; 2026-12-17 — phase 18 merged (#32); AI relationship extraction merged (#33); phase 17 merged; web UI fixes merged (#31); hybrid search web UI merged (work outside numbered phases is listed in ROADMAP.md)
 
 Progress: [########--] 4/5 phases complete
@@ -67,5 +67,5 @@ None.
 ## Session Continuity
 
 Last session: 2026-12-18
-Stopped at: Phase 19 complete (#36); rebuild all graphs merged (#35)
-Resume with: `/gsd:discuss-phase 20` (or `/gsd:plan-phase 20`). Local graphs were rebuilt with Qwen on 2026-12-17 (11,726 relationships; 4,012 of 5,498 entities linked) and communities rebuilt (2,161); on 2026-12-18 communities rebuilt with the Phase 19 build (2,149).
+Stopped at: Phase 20 built (3 plans), PR for Phase 20 open and in review; GRAPH_SEARCH_MIN_SCORE chosen as 0.61; Phase 19 complete (#36)
+Resume with: merge the Phase 20 PR, then mark Phase 20 complete and plan Phase 21. Local graphs were rebuilt with Qwen on 2026-12-17 (11,726 relationships; 4,012 of 5,498 entities linked) and communities rebuilt (2,161); on 2026-12-18 communities rebuilt with the Phase 19 build (2,149).

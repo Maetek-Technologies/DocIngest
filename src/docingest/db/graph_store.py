@@ -557,17 +557,15 @@ async def get_community_by_id(
     )
 
 
-async def search_communities_by_embedding(
+async def _score_active_communities(
     db: AsyncIOMotorDatabase,
     tenant_id: str,
     query_embedding: list[float],
-    limit: int = 5,
 ) -> list[tuple[float, dict[str, Any]]]:
-    """Search communities by cosine similarity using Python-side numpy computation.
+    """Score every active-build community that has a summary embedding.
 
-    Fetches all communities with summary_embedding for the tenant and ranks them.
-    Suitable for small community counts (< 1000 per tenant).
-    Returns list of (score, community_dict) tuples sorted by score descending.
+    Returns (cosine score, community) tuples sorted by score descending. A zero-norm
+    query scores everything 0.0 and keeps the stored order.
     """
     communities = await db.communities.find(
         {
@@ -582,7 +580,7 @@ async def search_communities_by_embedding(
     query_vec = np.array(query_embedding)
     query_norm = np.linalg.norm(query_vec)
     if query_norm == 0:
-        return [(0.0, comm) for comm in communities[:limit]]
+        return [(0.0, comm) for comm in communities]
 
     scored: list[tuple[float, dict[str, Any]]] = []
     for comm in communities:
@@ -595,7 +593,75 @@ async def search_communities_by_embedding(
         scored.append((similarity, comm))
 
     scored.sort(key=lambda x: x[0], reverse=True)
-    return scored[:limit]
+    return scored
+
+
+async def search_communities_by_embedding(
+    db: AsyncIOMotorDatabase,
+    tenant_id: str,
+    query_embedding: list[float],
+    limit: int = 5,
+) -> list[tuple[float, dict[str, Any]]]:
+    """Search communities by cosine similarity using Python-side numpy computation.
+
+    Fetches all communities with summary_embedding for the tenant and ranks them.
+    Suitable for small community counts (< 1000 per tenant).
+    Returns list of (score, community_dict) tuples sorted by score descending.
+    """
+    return (await _score_active_communities(db, tenant_id, query_embedding))[:limit]
+
+
+def _ancestor_ids(community_id: str, parent_of: dict[str, str | None]) -> set[str]:
+    """Ids of all ancestors of a community, walking ``parent_of`` upwards."""
+    seen: set[str] = set()
+    current = parent_of.get(community_id)
+    while current is not None and current not in seen:
+        seen.add(current)
+        current = parent_of.get(current)
+    return seen
+
+
+async def search_community_matches(
+    db: AsyncIOMotorDatabase,
+    tenant_id: str,
+    query_embedding: list[float],
+    *,
+    limit: int,
+    min_entities: int = 0,
+    min_score: float | None = None,
+    exclude_nested: bool = False,
+) -> tuple[list[tuple[float, dict[str, Any]]], int]:
+    """Rank active-build communities and keep the best ``limit`` that pass the filters.
+
+    Returns (matches, total) where total is the number of communities that were ranked
+    (active build, with a summary embedding), before filtering.
+    Nesting (per Phase 20 D-02): a community is skipped when a kept community is its
+    ancestor or its descendant, at any depth, so one topic never shows as Broad, Medium
+    and Fine at once; walking the ranking in score order keeps the higher-scoring one.
+    """
+    scored = await _score_active_communities(db, tenant_id, query_embedding)
+    total = len(scored)
+    parent_of = {str(c["_id"]): c.get("parent_community_id") for _, c in scored}
+
+    kept: list[tuple[float, dict[str, Any]]] = []
+    kept_ids: set[str] = set()
+    kept_ancestors: set[str] = set()
+    for score, comm in scored:
+        if len(kept) >= limit:
+            break
+        if min_score is not None and score < min_score:
+            break
+        if len(comm.get("entity_ids", [])) < min_entities:
+            continue
+        cid = str(comm["_id"])
+        if exclude_nested:
+            ancestors = _ancestor_ids(cid, parent_of)
+            if ancestors & kept_ids or cid in kept_ancestors:
+                continue
+            kept_ids.add(cid)
+            kept_ancestors |= ancestors
+        kept.append((score, comm))
+    return kept, total
 
 
 async def delete_doc_graph_data(

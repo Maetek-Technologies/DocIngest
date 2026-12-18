@@ -2,8 +2,8 @@
 
 **Current milestone:** v1.1 Graph Frontend
 **Last updated:** 2026-12-18
-**In progress:** none
-**Next:** Phase 20 (Graph-Aware Search)
+**In progress:** Phase 20 (Graph-Aware Search), in review
+**Next:** Phase 21 (Connector Framework)
 
 ---
 
@@ -59,7 +59,7 @@ Full detail: [milestones/v1.0.1-ROADMAP.md](milestones/v1.0.1-ROADMAP.md)
 - [x] **Phase 17: Document Graph Status** - Surface per-document graph build metadata (status badge, entity/relationship counts, last-built timestamp) in document list and detail views, with per-document rebuild (#30, completed 2026-12-17)
 - [x] **Phase 18: Entity Explorer** - New /entities page with paginated table, type filter, name search, and entity detail panel (#32, completed 2026-12-17)
 - [x] **Phase 19: Community Browser** - New /communities page with hierarchical view, community detail panel, and rebuild action (#36, completed 2026-12-18)
-- [ ] **Phase 20: Graph-Aware Search** - Extend search page with community context toggle that surfaces top matching communities above chunk results
+- [ ] **Phase 20: Graph-Aware Search** - Extend search page with community context toggle that surfaces top matching communities above chunk results (in review)
 
 ### v1.2 Product Completeness (Phases 21+) — proposed
 
@@ -162,7 +162,11 @@ Plans:
   1. The search page has a "Include community context" toggle; when enabled, submitting a query shows a community matches section above the chunk results
   2. Each community match in the results shows: title, truncated summary with an expand control to reveal the full text, resolution level, and linked member entities
   3. When the toggle is off, the search page behaves identically to its pre-v1.1 behavior with no regressions
-**Plans**: TBD
+**Plans:** 3/3 plans built (in review)
+Plans:
+- [x] 20-01-PLAN.md — Filtered community search API (top 3, no 2-entity communities, tuned minimum score, no nesting, member previews)
+- [x] 20-02-PLAN.md — Search page "Include community context" switch and community matches section
+- [x] 20-03-PLAN.md — Docs, roadmap and live check with the user
 **UI hint**: yes
 
 ---
@@ -190,7 +194,7 @@ Plans:
 | 17. Document Graph Status                  | v1.1      | 2/2   | Complete    | 2026-12-17 |
 | 18. Entity Explorer                        | v1.1      | 1/1   | Complete    | 2026-12-17 |
 | 19. Community Browser                      | v1.1      | 4/4   | Complete    | 2026-12-18 |
-| 20. Graph-Aware Search                     | v1.1      | 0/TBD | Not started | -          |
+| 20. Graph-Aware Search                     | v1.1      | 3/3   | In review   | -          |
 | 21. Connector Framework                    | v1.2      | 0/TBD | Not started | -          |
 
 | Outside numbered phases                    | PRs       | Status      | Completed  |

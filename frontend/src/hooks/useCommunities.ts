@@ -9,6 +9,7 @@ import {
   getCommunityRebuildStatus,
   listCommunities,
   rebuildCommunities,
+  searchCommunities,
 } from "../api/communities";
 import type { CommunityListParams } from "../api/types";
 import { isRebuildActive } from "../utils/communities";
@@ -47,4 +48,9 @@ export function useRebuildCommunities() {
     mutationFn: rebuildCommunities,
     onSettled: () => qc.invalidateQueries({ queryKey: ["communityRebuildStatus"] }),
   });
+}
+
+// Runs beside the passage search mutation; independent loading and errors (D-13).
+export function useCommunitySearch() {
+  return useMutation({ mutationFn: (query: string) => searchCommunities(query) });
 }

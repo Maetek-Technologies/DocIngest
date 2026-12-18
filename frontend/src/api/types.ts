@@ -428,3 +428,38 @@ export interface CommunityRebuildQueued {
   status: "queued";
   build_id: string;
 }
+
+// Graph search (POST /v1/graph/search)
+export interface GraphSearchRequest {
+  query: string;
+  limit?: number;
+  filter_matches?: boolean;
+  member_limit?: number;
+  min_score?: number;
+}
+
+export interface CommunityMember {
+  id: string;
+  name: string;
+  entity_type: EntityType;
+  document_count: number;
+  passage_count: number;
+}
+
+export interface CommunityMatch {
+  id: string;
+  title: string;
+  summary: string;
+  level: number;
+  score: number;
+  entity_ids: string[];
+  entity_count: number;
+  members: CommunityMember[];
+}
+
+export interface GraphSearchResponse {
+  results: CommunityMatch[];
+  query_tokens: number;
+  search_time_ms: number;
+  total_communities: number;
+}
