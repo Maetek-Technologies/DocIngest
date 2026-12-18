@@ -26,6 +26,7 @@ import FilterBar from "./FilterBar";
 import DocumentRow from "./DocumentRow";
 import DeleteConfirmDialog from "./DeleteConfirmDialog";
 import MarkdownPreviewModal from "./MarkdownPreviewModal";
+import RebuildAllGraphsButton from "./RebuildAllGraphsButton";
 
 export default function DocumentTable() {
   const [status, setStatus] = useState("");
@@ -111,14 +112,17 @@ export default function DocumentTable() {
 
   return (
     <Box>
-      <FilterBar
-        status={status}
-        contentType={contentType}
-        sortOrder={sortOrder}
-        onStatusChange={(v) => { setStatus(v); setPage(1); }}
-        onContentTypeChange={(v) => { setContentType(v); setPage(1); }}
-        onSortOrderChange={(v) => { setSortOrder(v as "asc" | "desc"); setPage(1); }}
-      />
+      <HStack justify="space-between" wrap="wrap" spacing={3}>
+        <FilterBar
+          status={status}
+          contentType={contentType}
+          sortOrder={sortOrder}
+          onStatusChange={(v) => { setStatus(v); setPage(1); }}
+          onContentTypeChange={(v) => { setContentType(v); setPage(1); }}
+          onSortOrderChange={(v) => { setSortOrder(v as "asc" | "desc"); setPage(1); }}
+        />
+        {graphRagEnabled && <RebuildAllGraphsButton />}
+      </HStack>
 
       <Card className="mt-4" size="sm">
         <CardBody className="p-0">

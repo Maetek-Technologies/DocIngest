@@ -21,7 +21,7 @@ export type DocumentStatus =
 export type ContentType = "pdf" | "html" | "docx" | "txt" | "md";
 export type SourceType = "url" | "upload" | "batch" | "watch";
 
-export type GraphStatus = "building" | "complete" | "failed" | null;
+export type GraphStatus = "queued" | "building" | "complete" | "failed" | null;
 
 export interface DocumentResponse {
   id: string;
@@ -103,7 +103,13 @@ export interface ReprocessResponse {
 
 export interface RebuildGraphResponse {
   id: string;
-  graph_status: "building";
+  graph_status: "queued";
+}
+
+export interface RebuildAllGraphsResponse {
+  queued: number;
+  in_progress: number;
+  not_ready: number;
 }
 
 // App config

@@ -10,7 +10,7 @@ export function useRebuildGraph(docId: string) {
   return useMutation({
     mutationFn: () => rebuildGraph(docId),
     onSuccess: () => {
-      toast({ title: "Graph rebuild started", status: "info", duration: 2000 });
+      toast({ title: "Graph rebuild queued", status: "info", duration: 2000 });
     },
     onError: (error) => {
       const detail = isAxiosError(error) ? error.response?.data?.detail : null;
