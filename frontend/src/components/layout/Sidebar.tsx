@@ -4,6 +4,7 @@ import {
   FiCreditCard,
   FiFile,
   FiHome,
+  FiLayers,
   FiKey,
   FiSearch,
   FiSettings,
@@ -25,6 +26,7 @@ const navItems: {
   { to: "/", label: "Dashboard", icon: FiHome },
   { to: "/documents", label: "Documents", icon: FiFile },
   { to: "/entities", label: "Entities", icon: FiTag, graphOnly: true },
+  { to: "/communities", label: "Communities", icon: FiLayers, graphOnly: true },
   { to: "/search", label: "Search", icon: FiSearch },
   { to: "/config", label: "Configuration", icon: FiSettings },
 ];
