@@ -20,7 +20,7 @@ progress:
 See: .planning/PROJECT.md (updated 2026-04-17)
 
 **Core value:** Documents go in, searchable vectorized chunks come out — reliably and tenant-isolated.
-**Current focus:** Phase 20 — graph-aware search (not started)
+**Current focus:** Phase 20 — graph-aware search (planned, ready to execute)
 
 ## Current Position
 
@@ -67,5 +67,5 @@ None.
 ## Session Continuity
 
 Last session: 2026-12-18
-Stopped at: Phase 19 complete (#36); rebuild all graphs merged (#35)
-Resume with: `/gsd:discuss-phase 20` (or `/gsd:plan-phase 20`). Local graphs were rebuilt with Qwen on 2026-12-17 (11,726 relationships; 4,012 of 5,498 entities linked) and communities rebuilt (2,161); on 2026-12-18 communities rebuilt with the Phase 19 build (2,149).
+Stopped at: Phase 20 planned (3 plans, 2 waves); context gathered (.planning/phases/20-graph-aware-search/20-CONTEXT.md); Phase 19 complete (#36)
+Resume with: `/gsd:execute-phase 20`. Local graphs were rebuilt with Qwen on 2026-12-17 (11,726 relationships; 4,012 of 5,498 entities linked) and communities rebuilt (2,161); on 2026-12-18 communities rebuilt with the Phase 19 build (2,149).
