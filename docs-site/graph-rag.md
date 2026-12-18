@@ -48,7 +48,7 @@ When enabled, these endpoints are available (they return `403` when disabled):
 | `GET` | `/v1/graph/communities/{id}` | Community detail + members |
 | `POST` | `/v1/graph/communities/rebuild` | Queue a community rebuild (admin scope, 202; 409 while one runs) |
 | `GET` | `/v1/graph/communities/rebuild/status` | Rebuild status, last rebuild time and stats, documents changed since |
-| `POST` | `/v1/graph/search` | Semantic search over community summaries |
+| `POST` | `/v1/graph/search` | Semantic search over community summaries; `filter_matches` and `member_limit` give the Search page's filtered matches with member previews |
 
 Community detection is **on demand** and tenant-wide — trigger a rebuild after ingesting a batch:
 
@@ -63,5 +63,15 @@ The POST returns `202` immediately and the rebuild runs in the background on the
 curl http://localhost:8000/v1/graph/communities/rebuild/status \
   -H "X-API-Key: <your-key>"
 ```
+
+### Community search
+
+```bash
+curl -X POST http://localhost:8000/v1/graph/search \
+  -H "X-API-Key: <your-key>" -H "Content-Type: application/json" \
+  -d '{"query": "multi-agent frameworks", "limit": 3, "filter_matches": true, "member_limit": 8}'
+```
+
+`filter_matches` drops communities with fewer than 3 entities, matches below the minimum score (`GRAPH_SEARCH_MIN_SCORE`, or `min_score` per request) and nested results (a community is skipped when a kept one is its ancestor or descendant). `member_limit` adds up to that many member entities per match, and `total_communities` tells "not built yet" (0) apart from "nothing matched". The web UI's Search page sends exactly this request when "Include community context" is on.
 
 See [Configuration](configuration.md#graph-rag) for tuning knobs.
