@@ -465,20 +465,85 @@ async def list_communities(
     level: int | None = None,
     page: int = 1,
     per_page: int = 50,
+    sort: Literal["title", "size"] = "title",
+    min_entities: int = 0,
+    parent_id: str | None = None,
 ) -> tuple[list[dict[str, Any]], int]:
-    """Paginated community listing with optional level filter. Returns (docs, total)."""
-    query: dict[str, Any] = await _active_build_filter(db, tenant_id)
+    """Paginated community listing. Returns (docs, total).
+
+    Size is the member count computed from ``entity_ids`` so communities written before
+    ``entity_count`` existed sort and filter the same as new ones.
+    """
+    match: dict[str, Any] = await _active_build_filter(db, tenant_id)
     if level is not None:
-        query["level"] = level
-    total = await db.communities.count_documents(query)
-    cursor = (
-        db.communities.find(query)
-        .sort([("level", 1), ("title", 1)])
-        .skip((page - 1) * per_page)
-        .limit(per_page)
+        match["level"] = level
+    if parent_id is not None:
+        match["parent_community_id"] = parent_id
+    pipeline: list[dict[str, Any]] = [
+        {"$match": match},
+        {"$project": {"summary_embedding": 0}},
+        {"$addFields": {
+            "entity_count": {"$size": {"$ifNull": ["$entity_ids", []]}},
+            "child_count": {"$size": {"$ifNull": ["$child_community_ids", []]}},
+        }},
+    ]
+    if min_entities > 0:
+        pipeline.append({"$match": {"entity_count": {"$gte": min_entities}}})
+    order = (
+        {"entity_count": -1, "title": 1, "_id": 1}
+        if sort == "size"
+        else {"level": 1, "title": 1, "_id": 1}
     )
-    docs = await cursor.to_list(length=per_page)
-    return docs, total
+    pipeline.append({"$facet": {
+        "items": [
+            {"$sort": order},
+            {"$skip": (page - 1) * per_page},
+            {"$limit": per_page},
+        ],
+        "total": [{"$count": "n"}],
+    }})
+    result = await db.communities.aggregate(pipeline).to_list(length=1)
+    facet = result[0] if result else {"items": [], "total": []}
+    total = facet["total"][0]["n"] if facet["total"] else 0
+    return facet["items"], total
+
+
+async def get_community_refs(
+    db: AsyncIOMotorDatabase, tenant_id: str, ids: list[str]
+) -> list[dict[str, Any]]:
+    """Title/level/size of the given communities, largest first."""
+    oids = [ObjectId(i) for i in ids if ObjectId.is_valid(i)]
+    if not oids:
+        return []
+    docs = await db.communities.find(
+        {"_id": {"$in": oids}, "tenant_id": tenant_id},
+        {"title": 1, "level": 1, "entity_ids": 1},
+    ).to_list(length=None)
+    refs = [
+        {
+            "id": str(d["_id"]),
+            "title": d.get("title", ""),
+            "level": d["level"],
+            "entity_count": len(d.get("entity_ids", [])),
+        }
+        for d in docs
+    ]
+    refs.sort(key=lambda r: (-r["entity_count"], r["title"].casefold()))
+    return refs
+
+
+async def get_entities_by_ids(
+    db: AsyncIOMotorDatabase, tenant_id: str, ids: list[str]
+) -> list[dict[str, Any]]:
+    """Fetch entities in one query, most documents first then by name."""
+    oids = [ObjectId(i) for i in ids if ObjectId.is_valid(i)]
+    if not oids:
+        return []
+    docs = await db.entities.find(
+        {"_id": {"$in": oids}, "tenant_id": tenant_id}, {"embedding": 0}
+    ).to_list(length=None)
+    docs.sort(key=lambda d: (-len(d.get("doc_ids", [])), d.get("name", "").casefold()))
+    return docs
 
 
 async def get_community_by_id(

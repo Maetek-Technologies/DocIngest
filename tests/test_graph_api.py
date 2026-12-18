@@ -48,6 +48,9 @@ async def db():
     client.close()
 
 
+_LIST_DEFAULTS = {"sort": "title", "min_entities": 0, "parent_id": None}
+
+
 def _fake_tenant(tenant_id: str = TENANT) -> dict:
     return {"tenant_id": tenant_id, "key_id": "test-key"}
 
@@ -265,7 +268,7 @@ async def test_community_list_pagination_and_sort(db, monkeypatch):
     await _seed_communities(db, [eid_alice, eid_bob, eid_acme])
 
     response = await list_communities_route(
-        tenant=_fake_tenant(), level=None, page=1, per_page=2, db=db,
+        tenant=_fake_tenant(), level=None, page=1, per_page=2, db=db, **_LIST_DEFAULTS,
     )
     assert response.total == 3
     assert len(response.communities) == 2
@@ -279,7 +282,7 @@ async def test_community_list_pagination_and_sort(db, monkeypatch):
     assert response.communities[1].title == "Beta"
 
     response2 = await list_communities_route(
-        tenant=_fake_tenant(), level=None, page=2, per_page=2, db=db,
+        tenant=_fake_tenant(), level=None, page=2, per_page=2, db=db, **_LIST_DEFAULTS,
     )
     assert response2.total == 3
     assert len(response2.communities) == 1
@@ -298,13 +301,13 @@ async def test_community_list_level_filter(db, monkeypatch):
     await _seed_communities(db, [eid_alice, eid_bob, eid_acme])
 
     response = await list_communities_route(
-        tenant=_fake_tenant(), level=0, page=1, per_page=50, db=db,
+        tenant=_fake_tenant(), level=0, page=1, per_page=50, db=db, **_LIST_DEFAULTS,
     )
     assert response.total == 2
     assert all(c.level == 0 for c in response.communities)
 
     response1 = await list_communities_route(
-        tenant=_fake_tenant(), level=1, page=1, per_page=50, db=db,
+        tenant=_fake_tenant(), level=1, page=1, per_page=50, db=db, **_LIST_DEFAULTS,
     )
     assert response1.total == 1
     assert response1.communities[0].title == "Gamma"
@@ -423,7 +426,9 @@ async def test_gating_returns_403(db, monkeypatch):
     assert exc_info.value.status_code == 403
 
     with pytest.raises(HTTPException) as exc_info:
-        await list_communities_route(tenant=tenant, level=None, page=1, per_page=50, db=db)
+        await list_communities_route(
+            tenant=tenant, level=None, page=1, per_page=50, db=db, **_LIST_DEFAULTS
+        )
     assert exc_info.value.status_code == 403
 
     with pytest.raises(HTTPException) as exc_info:

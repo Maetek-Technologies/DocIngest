@@ -1,27 +1,44 @@
-"""Graph RAG API routes for community detection and graph queries."""
+"""Graph RAG API routes for community detection and graph queries.
+
+Community routes: list (sort, min_entities, parent_id), detail (parent/children refs),
+POST /communities/rebuild (202, runs on the graph worker) and GET
+/communities/rebuild/status (state, last rebuild, stale-document count, can_rebuild).
+"""
 
 import asyncio
 import time
+import uuid
+from datetime import UTC, datetime
 from typing import Literal
 
 import structlog
-from bson import ObjectId
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from motor.motor_asyncio import AsyncIOMotorDatabase
 from pydantic import BaseModel, Field
 
 from docingest.api.auth import AdminScope, ReadScope
 from docingest.config import settings
+from docingest.db.community_rebuilds import (
+    claim_community_rebuild,
+    count_documents_changed_since,
+    effective_status,
+    fail_community_rebuild,
+    get_community_rebuild,
+    last_rebuilt_at,
+)
 from docingest.db.graph_store import (
     get_community_by_id,
+    get_community_refs,
+    get_entities_by_ids,
     get_entity_by_id,
     list_communities,
     list_entities,
     search_communities_by_embedding,
 )
 from docingest.db.mongodb import get_db, list_document_refs
+from docingest.db.redis import get_redis_pool
+from docingest.models.api_key import ApiKeyScope, key_has_scope
 from docingest.models.graph import EntityType
-from docingest.services.community_detection import build_communities
 from docingest.services.embedding import embed_query
 
 log = structlog.get_logger()
@@ -68,10 +85,36 @@ class CommunitySummary(BaseModel):
     title: str
     summary: str
     entity_count: int = 0
+    child_count: int = 0
     parent_community_id: str | None = None
     child_community_ids: list[str] = []
     created_at: str
     updated_at: str
+
+
+class CommunityRef(BaseModel):
+    id: str
+    title: str
+    level: int
+    entity_count: int = 0
+
+
+class CommunityRebuildQueued(BaseModel):
+    status: Literal["queued"]
+    build_id: str
+
+
+class CommunityRebuildStatus(BaseModel):
+    status: Literal["never", "queued", "running", "complete", "failed"]
+    requested_at: str | None = None
+    started_at: str | None = None
+    finished_at: str | None = None
+    last_rebuilt_at: str | None = None
+    last_stats: dict[str, int] = {}
+    error: str | None = None
+    documents_changed: int = 0
+    can_rebuild: bool
+    cannot_rebuild_reason: str | None = None
 
 
 class CommunityDetailResponse(BaseModel):
@@ -86,6 +129,8 @@ class CommunityDetailResponse(BaseModel):
     created_at: str
     updated_at: str
     member_entities: list[EntityResponse] = []
+    parent: CommunityRef | None = None
+    children: list[CommunityRef] = []
 
 
 class CommunityListResponse(BaseModel):
@@ -140,7 +185,8 @@ def _community_to_summary(doc: dict) -> CommunitySummary:
         level=doc["level"],
         title=doc.get("title", ""),
         summary=doc.get("summary", ""),
-        entity_count=len(doc.get("entity_ids", [])),
+        entity_count=doc.get("entity_count", len(doc.get("entity_ids", []))),
+        child_count=doc.get("child_count", len(doc.get("child_community_ids", []))),
         parent_community_id=doc.get("parent_community_id"),
         child_community_ids=doc.get("child_community_ids", []),
         created_at=doc["created_at"].isoformat(),
@@ -148,7 +194,12 @@ def _community_to_summary(doc: dict) -> CommunitySummary:
     )
 
 
-def _community_to_detail(doc: dict, members: list[EntityResponse]) -> CommunityDetailResponse:
+def _community_to_detail(
+    doc: dict,
+    members: list[EntityResponse],
+    parent: CommunityRef | None = None,
+    children: list[CommunityRef] | None = None,
+) -> CommunityDetailResponse:
     return CommunityDetailResponse(
         id=str(doc["_id"]),
         level=doc["level"],
@@ -161,29 +212,93 @@ def _community_to_detail(doc: dict, members: list[EntityResponse]) -> CommunityD
         created_at=doc["created_at"].isoformat(),
         updated_at=doc["updated_at"].isoformat(),
         member_entities=members,
+        parent=parent,
+        children=children or [],
     )
 
 
 # --- Routes ---
 
 
-@router.post("/communities/rebuild")
+@router.post("/communities/rebuild", status_code=202)
 async def rebuild_communities(
+    request: Request,
     tenant: AdminScope,
     db: AsyncIOMotorDatabase = Depends(get_db),  # noqa: B008
-):
-    """Rebuild community detection for the tenant's entity graph.
-
-    Runs Leiden algorithm at configured resolution levels, generates
-    extractive summaries, embeds them for search.
-    """
+) -> CommunityRebuildQueued:
+    """Queue a community rebuild on the graph worker. One per tenant at a time."""
     if not settings.graph_rag_enabled:
         raise HTTPException(status_code=403, detail="Graph RAG is not enabled")
+    tenant_id = tenant["tenant_id"]
+    build_id = await claim_community_rebuild(db, tenant_id)
+    if build_id is None:
+        raise HTTPException(
+            status_code=409, detail="A community rebuild is already queued or running"
+        )
+    trace_id = getattr(getattr(request, "state", None), "trace_id", None) or uuid.uuid4().hex[:16]
+    try:
+        pool = await get_redis_pool()
+        await pool.enqueue_job(
+            "rebuild_communities",
+            tenant_id=tenant_id,
+            build_id=build_id,
+            trace_id=trace_id,
+            _queue_name="arq:queue:graph",
+        )
+    except Exception as e:
+        log.error("community_rebuild_enqueue_failed", tenant_id=tenant_id, error=str(e))
+        await fail_community_rebuild(
+            db, tenant_id, build_id, "Could not queue the community rebuild"
+        )
+        raise HTTPException(
+            status_code=503, detail="Could not queue the community rebuild"
+        ) from e
+    log.info("community_rebuild_requested", tenant_id=tenant_id, build_id=build_id)
+    return CommunityRebuildQueued(status="queued", build_id=build_id)
 
-    log.info("community_rebuild_started", tenant_id=tenant["tenant_id"])
-    stats = await build_communities(db, tenant["tenant_id"], str(ObjectId()))
-    log.info("community_rebuild_complete", tenant_id=tenant["tenant_id"], stats=stats)
-    return {"status": "ok", "communities": stats}
+
+@router.get("/communities/rebuild/status")
+async def community_rebuild_status(
+    tenant: ReadScope,
+    db: AsyncIOMotorDatabase = Depends(get_db),  # noqa: B008
+) -> CommunityRebuildStatus:
+    """Rebuild state, last rebuild time, last stats and how many documents changed since."""
+    if not settings.graph_rag_enabled:
+        raise HTTPException(status_code=403, detail="Graph RAG is not enabled")
+    tenant_id = tenant["tenant_id"]
+    now = datetime.now(UTC)
+    record = await get_community_rebuild(db, tenant_id)
+    last = await last_rebuilt_at(db, tenant_id, record)
+    changed = await count_documents_changed_since(db, tenant_id, last)
+    status = effective_status(record, now)
+    stored = (record or {}).get("status")
+    error = None
+    if status == "failed":
+        error = (
+            record.get("error")
+            if record and stored == "failed"
+            else "The last rebuild stopped without finishing"
+        )
+    can = key_has_scope(tenant.get("scopes"), ApiKeyScope.ADMIN)
+
+    def iso(key: str) -> str | None:
+        value = (record or {}).get(key)
+        return value.isoformat() if value else None
+
+    return CommunityRebuildStatus(
+        status=status,
+        requested_at=iso("requested_at"),
+        started_at=iso("started_at"),
+        finished_at=iso("finished_at"),
+        last_rebuilt_at=last.isoformat() if last else None,
+        last_stats=(record or {}).get("last_stats") or {},
+        error=error,
+        documents_changed=changed,
+        can_rebuild=can,
+        cannot_rebuild_reason=(
+            None if can else "Rebuilding communities needs an API key with admin scope."
+        ),
+    )
 
 
 @router.get("/entities")
@@ -248,13 +363,17 @@ async def list_communities_route(
     level: int | None = None,
     page: int = Query(1, ge=1),
     per_page: int = Query(50, ge=1, le=200),
+    sort: Literal["title", "size"] = "title",
+    min_entities: int = Query(0, ge=0),
+    parent_id: str | None = None,
     db: AsyncIOMotorDatabase = Depends(get_db),  # noqa: B008
 ) -> CommunityListResponse:
-    """Paginated community list with optional level filter."""
+    """Paginated community list: level filter, size sort, size floor, children of a parent."""
     if not settings.graph_rag_enabled:
         raise HTTPException(status_code=403, detail="Graph RAG is not enabled")
     docs, total = await list_communities(
         db, tenant["tenant_id"], level=level, page=page, per_page=per_page,
+        sort=sort, min_entities=min_entities, parent_id=parent_id,
     )
     log.info(
         "graph_communities_list",
@@ -278,17 +397,25 @@ async def get_community_detail(
     comm = await get_community_by_id(db, community_id, tenant["tenant_id"])
     if not comm:
         raise HTTPException(status_code=404, detail="Community not found")
-    # Batch-fetch member entities
-    member_docs = await asyncio.gather(*[
-        get_entity_by_id(db, eid) for eid in comm.get("entity_ids", [])
-    ])
-    members = [_entity_to_response(d) for d in member_docs if d]
+    tenant_id = tenant["tenant_id"]
+    parent_id = comm.get("parent_community_id")
+    member_docs, parent_refs, child_refs = await asyncio.gather(
+        get_entities_by_ids(db, tenant_id, comm.get("entity_ids", [])),
+        get_community_refs(db, tenant_id, [parent_id] if parent_id else []),
+        get_community_refs(db, tenant_id, comm.get("child_community_ids", [])),
+    )
+    members = [_entity_to_response(d) for d in member_docs]
     log.info(
         "graph_communities_detail",
         tenant_id=tenant["tenant_id"], community_id=community_id,
         member_count=len(members),
     )
-    return _community_to_detail(comm, members)
+    return _community_to_detail(
+        comm,
+        members,
+        parent=CommunityRef(**parent_refs[0]) if parent_refs else None,
+        children=[CommunityRef(**r) for r in child_refs],
+    )
 
 
 @router.post("/search")
