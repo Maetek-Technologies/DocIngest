@@ -244,6 +244,24 @@ See `.env.example` for the full list. Key variables:
 - `COMMUNITY_RESOLUTIONS`, `COMMUNITY_MAX_CHUNKS`, `COMMUNITY_MAX_SUMMARY_SENTENCES` — Leiden + summary tuning
 - `GRAPH_SEARCH_MIN_SCORE` — Minimum similarity for filtered community matches on the Search page (default `0.61`)
 
+## Project plan (required)
+
+This project must always have a `docs/PROJECT_PLAN.md`. It is a living document: the place where the
+plan is tracked and changed.
+
+- **Create it if it is missing,** before starting other work. Base it on the actual state of the code,
+  docs, and git history, and do not invent plans: list what is unclear as an open question.
+- **Contents:** goal, current status, phases or milestones with a status for each (done, in progress,
+  planned, blocked), next steps, open questions and decisions, a dated change log, and a "Last updated"
+  date.
+- **Update it with every push and every PR.** Before pushing or opening a PR, bring it in line with the
+  work and include the edit in that same push or PR. Even a small change that alters no status gets a
+  brief dated note of what changed.
+- **Change the plan when the plan changes.** When scope, priorities, or decisions shift, edit it right
+  away and note what changed and why. Keep it honest about what is and is not done.
+- **Existing planning docs** (`.planning/ROADMAP.md`) stay where they are.
+  Link to them for detail instead of copying them, and keep statuses in agreement.
+
 ## SAGE — Persistent Memory
 
 Your brain is powered by SAGE MCP. You have persistent institutional memory.

@@ -1,7 +1,7 @@
 # Roadmap: DocIngest
 
 **Current milestone:** v1.2 Product Completeness (next release: 1.2)
-**Last updated:** 2026-12-18
+**Last updated:** 2026-12-29
 **In progress:** none
 **Next:** Phase 21 (Cleaner Entity Extraction), then Phase 22 (Connector Framework), then Phase 23 (Parallel Graph Builds); not started
 
@@ -13,7 +13,7 @@
 - ✅ **v1.0.1 Graph RAG Extension** — Phases 8-15 (shipped 2026-04-17)
 - ✅ **v1.1 Graph Frontend** — Phases 16-20 (shipped 2026-12-18 as release 1.1.0)
 - 📋 **v1.2 Product Completeness** — Phases 21+ (release 1.2; Phase 21 Cleaner Entity Extraction, Phase 22 Connector Framework, Phase 23 Parallel Graph Builds, more proposed)
-- 🚧 **Delivered outside numbered phases** — OSS launch, organizations, billing, hybrid search, AI relationship extraction (see below)
+- ✅ **Delivered outside numbered phases** — OSS launch, organizations, billing, hybrid search, AI relationship extraction (see below)
 
 ---
 
